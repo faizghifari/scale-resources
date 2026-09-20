@@ -100,13 +100,37 @@ def lang_dir(lang: str) -> Path:
     return d
 
 
-def stage_chunk(lang: str) -> dict:
+VAL_SHARE = 0.05
+
+
+def load_v3_docs(lang: str) -> list:
+    """(split, index, row) for every v3 document. Languages that never got a real_v3 --
+    mak, whose whole corpus is 119 documents -- are read from dataset/clean/<lang>/mono.jsonl
+    instead, with a seeded val split and no provenance or v3 flag to inherit."""
     from datasets import load_from_disk
     docs = []
-    for split in ("train", "val"):
-        ds = load_from_disk(str(CPT / f"{lang}_real_v3_{split}"))
-        for i, r in enumerate(ds):
-            docs.append((split, i, r))
+    if (CPT / f"{lang}_real_v3_train").exists():
+        for split in ("train", "val"):
+            ds = load_from_disk(str(CPT / f"{lang}_real_v3_{split}"))
+            for i, r in enumerate(ds):
+                docs.append((split, i, r))
+        return docs
+    mono = WORK / lang / "mono.jsonl"
+    if not mono.exists():
+        raise SystemExit(f"{lang}: neither {CPT}/{lang}_real_v3_train nor {mono}")
+    rows = [json.loads(l) for l in open(mono, encoding="utf-8")]
+    rng = random.Random(0)
+    n = {"train": 0, "val": 0}
+    for r in rows:
+        split = "val" if rng.random() < VAL_SHARE else "train"
+        r = {**r, "provenance": r.get("provenance", "web"), "religious_flag": r.get("religious_flag", False)}
+        docs.append((split, n[split], r))
+        n[split] += 1
+    return docs
+
+
+def stage_chunk(lang: str) -> dict:
+    docs = load_v3_docs(lang)
     rank = {p: k for k, p in enumerate(PROVENANCE_PRIORITY)}
     # train before val, so a paragraph shared by both is removed from val (no leakage)
     order = sorted(range(len(docs)), key=lambda k: (docs[k][0] != "train",
@@ -179,7 +203,7 @@ Judge what the passage IS, not which words it contains: a history of a mosque or
 Answer with one line per passage, in order, formatted exactly as `N=label`, and nothing else.
 
 {items}"""
-LANGUAGE_NAME = {"min": "Minangkabau", "ace": "Acehnese", "bug": "Buginese"}
+LANGUAGE_NAME = {"min": "Minangkabau", "ace": "Acehnese", "bug": "Buginese", "mak": "Makassarese"}
 ITEM_CHARS = 1200          # enough to recognise a register; a chunk's middle adds little
 GROUP_ITEMS = 12
 GROUP_CHARS = 4000
@@ -294,6 +318,12 @@ MIN_VOCAB = 0.25
 # some secular text to the cap (ace 6.7% of secular audit chunks), which is the cheaper error.
 CLF_NGRAMS = (3, 5)
 CLF_FEATURES = 200_000
+# The classifier is only trusted when it passes its own audit. mak's labels are 90%
+# religious, so its classifier called EVERY secular audit chunk religious (accuracy 0.48,
+# false-positive share 1.0) and the cap then deleted most of the corpus. A classifier that
+# fails these is discarded and only the model's own labels are used.
+CLF_MIN_ACCURACY = 0.85
+CLF_MAX_FALSE_POSITIVE = 0.10
 JUNK_SOURCES_NOTE = ("GlotLID reads romanised Korean as Acehnese -- 20% of the ace corpus chars were "
                      "K-pop lyric transliterations, English makeup keyword spam, OCR-mangled German "
                      "and Dutch listings, mostly from KoPI-NLLB and goldfish fish-food.")
@@ -333,16 +363,24 @@ def classify_unlabelled(rows: list, labels: dict, audit: dict) -> dict:
         r["group"] = g
         r["label"] = f"clf_{g}"
     check = [r for r in rows if r["chunk_id"] in audit]
-    rep = None
+    rep = {"applied": True}
     if check:
         truth = np.array([RELIGIOUS.get(audit[r["chunk_id"]], "none") for r in check])
         pred = clf.predict(vec.transform([r["text"] for r in check]))
-        rep = {"n": len(check), "group_accuracy": round(float((pred == truth).mean()), 3),
+        rep |= {"n": len(check), "group_accuracy": round(float((pred == truth).mean()), 3),
                "religious_char_recall": round(float(
                    sum(r["n_chars"] for r, t, p in zip(check, truth, pred) if t != "none" and p != "none")
                    / max(sum(r["n_chars"] for r, t in zip(check, truth) if t != "none"), 1)), 3),
                "false_positive_share_of_secular": round(float(
                    ((pred != "none") & (truth == "none")).sum() / max((truth == "none").sum(), 1)), 3)}
+        if rep["group_accuracy"] < CLF_MIN_ACCURACY or rep["false_positive_share_of_secular"] > CLF_MAX_FALSE_POSITIVE:
+            for r in todo:                      # undo: fall back to the model's labels alone
+                r["group"] = "none"
+                r["label"] = "not_prefiltered"
+            rep["applied"] = False
+            rep["why_not"] = (f"failed its audit (accuracy {rep['group_accuracy']} < {CLF_MIN_ACCURACY} or "
+                              f"false positives {rep['false_positive_share_of_secular']} > {CLF_MAX_FALSE_POSITIVE}); "
+                              "the prefilter-skipped mass keeps no religious group and is NOT capped")
     return rep
 
 
