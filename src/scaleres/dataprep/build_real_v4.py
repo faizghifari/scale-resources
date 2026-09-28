@@ -384,7 +384,7 @@ def classify_unlabelled(rows: list, labels: dict, audit: dict) -> dict:
     return rep
 
 
-def stage_build(lang: str, caps: dict = DEFAULT_CAPS) -> dict:
+def stage_build(lang: str, caps: dict = DEFAULT_CAPS, out_version: str = "v5") -> dict:
     from datasets import Dataset
     from scaleres.dataprep.qc_parallel import toks
     d = lang_dir(lang)
@@ -421,6 +421,27 @@ def stage_build(lang: str, caps: dict = DEFAULT_CAPS) -> dict:
         acc[0] += r["n_chars"]
         acc[1] += r["n_chars"] * r["junk"]
     rows = [r for r in rows if not r["junk"]] if vocab is not None else rows
+
+    # Independent off-language screen (S2.25). vocab_rate cannot separate romanised Korean from
+    # Acehnese -- they share their most frequent syllables (geu, nan, nal, han, neo, neun, eun),
+    # so Korean lyrics score ~0.30 against MIN_VOCAB 0.25 and every surviving Korean chunk sat
+    # at or just above the cut. Marker screens are validated on gold text first and a screen
+    # that flags too much of it is not applied, so this can only remove what it can identify.
+    from scaleres.dataprep.screen_offlanguage import flag as offlang_flag, screens_for
+    screens = screens_for(lang)
+    offlang_by_source = defaultdict(lambda: [0, 0])
+    offlang_chars = Counter()
+    for r in rows:
+        c = offlang_flag(r["text"], screens) if screens else None
+        r["off_language"] = c
+        acc = offlang_by_source[r["source"]]
+        acc[0] += r["n_chars"]
+        if c:
+            acc[1] += r["n_chars"]
+            offlang_chars[c] += r["n_chars"]
+    offlang_in = sum(v[0] for v in offlang_by_source.values())
+    rows = [r for r in rows if not r["off_language"]]
+
     clf_rep = classify_unlabelled(rows, labels, audit)
     missing = sum(r["label"] in ("unlabelled", "unparsed") for r in rows if r["prefilter"])
     if missing:
@@ -471,17 +492,18 @@ def stage_build(lang: str, caps: dict = DEFAULT_CAPS) -> dict:
             cur.append(r)
     flush()
     for split, ds_rows in docs.items():
-        Dataset.from_list(ds_rows).save_to_disk(str(CPT / f"{lang}_real_v4_{split}"))
+        Dataset.from_list(ds_rows).save_to_disk(str(CPT / f"{lang}_real_{out_version}_{split}"))
     ann_cols = ["chunk_id", "split", "doc", "chunk", "source", "provenance", "text", "n_chars",
                 "kw_hits", "verse_marks", "prefilter", "v3_religious_flag", "label", "group",
-                "vocab_rate", "junk", "keep"]
-    Dataset.from_list([{c: r.get(c) for c in ann_cols} for r in all_rows]).save_to_disk(str(d / "annotated"))
+                "vocab_rate", "junk", "off_language", "keep"]
+    Dataset.from_list([{c: r.get(c) for c in ann_cols} for r in all_rows]).save_to_disk(
+        str(d / f"annotated_{out_version}"))
 
     tot_in = sum(r["n_chars"] for r in rows)
     tot_out = sum(r["n_chars"] for r in rows if r["keep"])
     share = lambda sel, tot: round(sum(r["n_chars"] for r in rows if sel(r)) / max(tot, 1), 4)
     rep = {
-        "exp": "S2.18_real_v4", "lang": lang, "caps": caps,
+        "exp": f"S2.18_real_{out_version}", "lang": lang, "caps": caps,
         "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "chars_after_dedup": tot_in, "chars_out": tot_out,
         "docs_out": {k: len(v) for k, v in docs.items()},
@@ -504,8 +526,19 @@ def stage_build(lang: str, caps: dict = DEFAULT_CAPS) -> dict:
                                      / max(sum(v[0] for v in junk_by_source.values()), 1), 4),
             "by_source": {k: round(v[1] / v[0], 4) for k, v in
                           sorted(junk_by_source.items(), key=lambda kv: -kv[1][1])}},
+        "offlanguage_screen": {
+            "note": "S2.25 marker screens, applied after the vocabulary screen and before the caps",
+            "screens": {c: {"markers": len(s["markers"]), **s["validation"]}
+                        for c, s in screens.items()},
+            "chars_in": offlang_in,
+            "off_language_chars": sum(offlang_chars.values()),
+            "off_language_char_share": round(sum(offlang_chars.values()) / max(offlang_in, 1), 4),
+            "by_contaminant": {c: {"chars": n, "share": round(n / max(offlang_in, 1), 4)}
+                               for c, n in offlang_chars.most_common()},
+            "by_source": {k: round(v[1] / v[0], 4) for k, v in
+                          sorted(offlang_by_source.items(), key=lambda kv: -kv[1][1]) if v[0]}},
     }
-    (RESULTS / f"S2_18_real_v4_{lang}.json").write_text(json.dumps(rep, indent=1))
+    (RESULTS / f"S2_18_real_{out_version}_{lang}.json").write_text(json.dumps(rep, indent=1))
     print(f"{lang}: {tot_in/1e6:.1f}MB -> {tot_out/1e6:.1f}MB  before {rep['share_before']}  "
           f"after {rep['share_after']}  culture_mention {rep['culture_mention_share']}  "
           f"prefilter audit {rel_audit}/{len(audit)} religious  "
@@ -520,6 +553,8 @@ def main():
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--caps", type=json.loads, default=None,
                     help='e.g. \'{"christian": 0.03, "islamic": 0.10, "other_religious": 0.01}\'')
+    ap.add_argument("--out-version", default="v5",
+                    help="corpus version to write; earlier versions are never overwritten")
     a = ap.parse_args()
     for lang in a.langs:
         if a.stage == "chunk":
@@ -527,7 +562,7 @@ def main():
         elif a.stage == "label":
             stage_label(lang, a.workers)
         else:
-            stage_build(lang, a.caps or DEFAULT_CAPS)
+            stage_build(lang, a.caps or DEFAULT_CAPS, a.out_version)
 
 
 if __name__ == "__main__":
