@@ -81,6 +81,34 @@ boeken nachten ontbijt gratis inclusief bekijk""",
 der die das und ist nicht mit sich auf fuer ein eine den dem des auch werden wird bei aus
 nach ueber haben sie ihre unsere sehr mehr zwischen waehrend hier alle kann koennen hat
 sehenswuerdigkeiten unterkunft zimmer bewertungen gaeste preise buchen naechte fruehstueck""",
+    # French and English are used by clean_residual (S2.28), not by the S2.25 build stage: the
+    # min/bug parallel sets quote enough English and French titles that membership-striking
+    # empties these lists, so S2.28 strikes by frequency and pairs them with target markers.
+    "french": """
+les des une est dans pour que qui pas sur avec par sont mais nous vous leur ces cette aux ont
+ete etre plus tout comme elle ils fait peut aussi tres sans entre chez notre votre hotel
+chambres reserver prix avis concessionnaire voir""",
+    "english": """
+the and that with for this are was were have has had not but from they you your will would
+which their there been what when could more about also into than them only other some these
+such very should our who how any just like out get new may after before most make time here
+where why being those because through while between free online best buy shop price
+review click please download""",
+    # Furniture / interior / classifieds vocabulary, derived from the 10,868 ace_real_v7 passages
+    # mentioning meuble/meubel: 8.5% of that corpus by chars was French and Dutch keyword spam
+    # ("meuble tv scandinave salle de bain brico depot"). It carries no function words, so the
+    # lists above miss it, and `meuble` itself cannot be a marker -- it is an ace dictionary
+    # headword (meublè), which is also how the S2.18 vocabulary screen let the spam through.
+    # clean_residual therefore strikes this list by usage FREQUENCY only, never by dictionary
+    # membership, so `meuble` stays a marker unless genuine target text actually uses it.
+    "commerce": """
+meubles meubel meubels meubelen meubl meubs ameublement mobilier bois massif salle bain blanc
+gris noir ikea conforama besta moderne cuisine garde rangement vasque lavabo magasin achat vente
+industriel chene laque brico jardin vintage brut tiroir tiroirs bureau occasion idee deco teck
+luxe appartement leroy merlin hifi hauteur baroque dangle dentree mobilier redoute contemporain
+scandinave chambre buffet coiffeuse wenge merisier bahut peindre peinture verre louer vendre
+cher ancien canape armoire etagere commode bibliotheque meubelenpollier innenarchitektur
+kijiji meuble ordinateur dordinateur showroom palette tele design""",
 }
 
 # Which contaminants to screen for, per language. A contaminant is listed once it has been
