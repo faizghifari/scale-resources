@@ -22,7 +22,8 @@ so a weak test cannot be mistaken for a clean corpus.
 Indonesian reference text is the source side of the language's own human parallel pairs
 (perfectly domain-matched to the target side) plus an independent Indonesian corpus.
 
-    python -m scaleres.dataprep.screen_neighbour report --langs min ace bug mak
+    python -m scaleres.dataprep.screen_neighbour report --langs min ace bug
+    python -m scaleres.dataprep.screen_neighbour drop            # ace v5 -> v6 (D14)
 """
 from __future__ import annotations
 
@@ -46,11 +47,14 @@ SEED = 0
 NEIGHBOUR = {"min": "indonesian", "ace": "indonesian", "bug": "indonesian", "mak": "indonesian"}
 ID_CORPUS = "dataset/cpt/id_valid_hq_5000"
 CORPORA = {
-    "min": ["dataset/cpt/min_real_v4_train"],
-    "ace": ["dataset/cpt/ace_real_v4_train"],
-    "bug": ["dataset/cpt/bug_real_v4_train"],
+    "min": ["dataset/cpt/min_real_v5_train"],
+    "ace": ["dataset/cpt/ace_real_v5_train", "dataset/cpt/ace_real_v6_train"],
+    "bug": ["dataset/cpt/bug_real_v5_train"],
     "mak": ["dataset/clean/mak/mono.jsonl"],
 }
+# Languages whose neighbour-like passages are REMOVED, not just measured (D14). bug is left
+# alone on purpose: its Indonesian is code-mixing inside its largest source, not stray text.
+DROP = {"ace": ("v5", "v6")}
 GOLD = {"min": "dataset/eval/min/ood_clean", "ace": "dataset/eval/ace/ood_clean",
         "bug": "dataset/eval/bug/ood_clean", "mak": None}
 
@@ -136,32 +140,46 @@ def pick_threshold(gold_scores: list) -> tuple[float, int]:
     return round(s[max(0, int(MAX_FPR * len(s)) - 1)], 4), len(bad)
 
 
+def fit(lang: str, id_corpus: list | None = None) -> dict | None:
+    """Markers and threshold for one language. The RNG is seeded per language, so the screen
+    that removes text (`drop`) is the same one `report` measured, whatever else ran first."""
+    rng = random.Random(f"{SEED}-{lang}")
+    if id_corpus is None:
+        id_corpus = read_texts(ID_CORPUS, 6000)
+    tgt, src_ind = parallel_sides(lang)
+    if not tgt:
+        return None
+    rng.shuffle(tgt)
+    cut = int(len(tgt) * HOLDOUT)
+    held_t, fit_t = tgt[:cut], tgt[cut:]
+    nbr_all = src_ind + id_corpus
+    rng.shuffle(nbr_all)
+    ncut = int(len(nbr_all) * HOLDOUT)
+    held_n, fit_n = nbr_all[:ncut], nbr_all[ncut:]
+    tm, nm, lo = fit_markers(fit_t, fit_n)
+
+    gold_path = GOLD.get(lang)
+    gold = read_texts(gold_path) if gold_path and (ROOT / gold_path).exists() else held_t
+    gold_src = gold_path if gold_path and (ROOT / gold_path).exists() else "held-out human parallel targets"
+    gs = [x for x in (score(t, tm, nm) for t in gold) if x is not None]
+    thr, eval_bad = pick_threshold(gs)
+    hn = [x for x in (score(t, tm, nm) for t in held_n) if x is not None]
+    ht = [x for x in (score(t, tm, nm) for t in held_t) if x is not None]
+    detect = sum(x < thr for x in hn) / max(len(hn), 1)
+    return dict(tm=tm, nm=nm, lo=lo, thr=thr, eval_bad=eval_bad, gs=gs, hn=hn, ht=ht,
+                detect=detect, gold_src=gold_src)
+
+
 def run(langs: list[str]) -> None:
-    rng = random.Random(SEED)
     out = {}
     id_corpus = read_texts(ID_CORPUS, 6000)
     for lang in langs:
-        tgt, src_ind = parallel_sides(lang)
-        if not tgt:
+        f = fit(lang, id_corpus)
+        if f is None:
             print(f"{lang}: no human parallel text, skipped")
             continue
-        rng.shuffle(tgt)
-        cut = int(len(tgt) * HOLDOUT)
-        held_t, fit_t = tgt[:cut], tgt[cut:]
-        nbr_all = src_ind + id_corpus
-        rng.shuffle(nbr_all)
-        ncut = int(len(nbr_all) * HOLDOUT)
-        held_n, fit_n = nbr_all[:ncut], nbr_all[ncut:]
-        tm, nm, lo = fit_markers(fit_t, fit_n)
-
-        gold_path = GOLD.get(lang)
-        gold = read_texts(gold_path) if gold_path and (ROOT / gold_path).exists() else held_t
-        gold_src = gold_path if gold_path and (ROOT / gold_path).exists() else "held-out human parallel targets"
-        gs = [x for x in (score(t, tm, nm) for t in gold) if x is not None]
-        thr, eval_bad = pick_threshold(gs)
-        hn = [x for x in (score(t, tm, nm) for t in held_n) if x is not None]
-        ht = [x for x in (score(t, tm, nm) for t in held_t) if x is not None]
-        detect = sum(x < thr for x in hn) / max(len(hn), 1)
+        tm, nm, lo, thr, eval_bad = f["tm"], f["nm"], f["lo"], f["thr"], f["eval_bad"]
+        gs, hn, ht, detect, gold_src = f["gs"], f["hn"], f["ht"], f["detect"], f["gold_src"]
 
         rep = {"lang": lang, "neighbour": NEIGHBOUR[lang],
                "markers": {"target": len(tm), "neighbour": len(nm), "pool": TOP_TOKENS,
@@ -241,11 +259,58 @@ def run(langs: list[str]) -> None:
     print(f"\nwrote {path}")
 
 
+def drop(lang: str) -> None:
+    """Write {lang}_real_{new}_{split} = {old} minus passages scoring below the threshold.
+
+    Passages with too few markers to score are KEPT: unscorable is not evidence of Indonesian.
+    The old version is never modified."""
+    from datasets import load_from_disk
+    old, new = DROP[lang]
+    f = fit(lang)
+    thr = f["thr"]
+    print(f"{lang}: threshold {thr}, neighbour detection {f['detect']:.1%}, "
+          f"{len(f['tm'])}/{len(f['nm'])} markers")
+    rep = {"exp": f"S2.26_drop_{new}", "lang": lang, "from": old, "to": new, "threshold": thr,
+           "neighbour_detection_rate": round(f["detect"], 4),
+           "gold_flagged": round(sum(x < thr for x in f["gs"]) / max(len(f["gs"]), 1), 4),
+           "splits": {}}
+    for split in ("train", "val"):
+        src = ROOT / "dataset/cpt" / f"{lang}_real_{old}_{split}"
+        dst = ROOT / "dataset/cpt" / f"{lang}_real_{new}_{split}"
+        d = load_from_disk(str(src))
+        sc = [score(t, f["tm"], f["nm"]) for t in d["text"]]
+        keep = [i for i, x in enumerate(sc) if x is None or x >= thr]
+        n_in = sum(len(t) for t in d["text"])
+        kept = d.select(keep)
+        n_out = sum(len(t) for t in kept["text"])
+        kept.save_to_disk(str(dst))
+        bysrc = defaultdict(lambda: [0, 0])
+        for t, s, x in zip(d["text"], d["source"], sc):
+            bysrc[s][0] += len(t)
+            if x is not None and x < thr:
+                bysrc[s][1] += len(t)
+        rep["splits"][split] = {
+            "docs_in": len(d), "docs_out": len(kept), "chars_in": n_in, "chars_out": n_out,
+            "dropped_char_share": round(1 - n_out / max(n_in, 1), 4),
+            "dropped_by_source": {k: round(v[1] / v[0], 4) for k, v in
+                                  sorted(bysrc.items(), key=lambda kv: -kv[1][1]) if v[1]}}
+        print(f"  {split}: {len(d):,} -> {len(kept):,} docs, {n_in/1e6:.1f}M -> {n_out/1e6:.1f}M chars "
+              f"(dropped {1 - n_out / max(n_in, 1):.2%}) -> {dst.name}")
+    path = RESULTS / f"S2_26_drop_{lang}_{new}.json"
+    path.write_text(json.dumps(rep, indent=1, ensure_ascii=False))
+    print(f"wrote {path}")
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("stage", choices=["report"])
-    ap.add_argument("--langs", nargs="+", default=list(NEIGHBOUR))
-    run(ap.parse_args().langs)
+    ap.add_argument("stage", choices=["report", "drop"])
+    ap.add_argument("--langs", nargs="+", default=None)
+    a = ap.parse_args()
+    if a.stage == "drop":
+        for lang in a.langs or list(DROP):
+            drop(lang)
+    else:
+        run(a.langs or list(NEIGHBOUR))
 
 
 if __name__ == "__main__":
