@@ -196,3 +196,8 @@ synthetic_data/REMOVED_ARTIFACTS.json
 # Isolated venv for Gemma4/transformers-5.x (see .venv-gemma4 note)
 .venv-gemma4/
 .venv_judge
+
+# The eval*/ rule above is for evaluation OUTPUT directories (eval_results/,
+# eval_history/). It also silently swallowed src/scaleres/eval/, so the whole
+# eval PACKAGE -- eval_ppl.py and eval_mcqa.py included -- was never tracked.
+!src/scaleres/eval/
