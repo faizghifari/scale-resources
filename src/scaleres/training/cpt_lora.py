@@ -48,13 +48,27 @@ def main():
     ap.add_argument("--dropout", type=float, default=0.05)
     ap.add_argument("--lr", type=float, default=1e-4)
     ap.add_argument("--epochs", type=float, default=3.0)
+    # See train.py: cells holding different amounts of data are not comparable
+    # on epochs, because each then decays its own cosine over its own step
+    # count (F88's schedule confound). -1 keeps the epoch-driven default.
+    ap.add_argument("--max-steps", type=int, default=-1,
+                    help="hard optimiser-step cap, shared across grid cells; "
+                         "-1 = derive from --epochs")
+    ap.add_argument("--lr-scheduler", default="cosine",
+                    choices=["cosine", "linear", "constant",
+                             "constant_with_warmup", "cosine_with_restarts",
+                             "polynomial", "inverse_sqrt"],
+                    help="was hard-coded cosine")
     ap.add_argument("--batch", type=int, default=1)
     ap.add_argument("--accum", type=int, default=16)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--eval-batch", type=int, default=2,
                     help="HF defaults this to 8, which on a 16GB card allocates "
                          "a block big enough to fragment the allocator for the "
-                         "rest of the run -- steps went 19s -> 7.7min at 98% "
+                         # %% not %: argparse %-expands help strings, so a bare
+                         # "98% VRAM" crashes --help with "unsupported format
+                         # character 'V'". Pre-existing; --help never worked.
+                         "rest of the run -- steps went 19s -> 7.7min at 98%% "
                          "VRAM, a thrash rather than an OOM")
     ap.add_argument("--resume", default=None,
                     help="checkpoint dir to resume from")
@@ -290,15 +304,23 @@ def main():
     # versions. Same schedule, no version dependence.
     _steps_per_epoch = max(len(train_ds) // a.batch // a.accum, 1)
     _total_steps = math.ceil(a.epochs * _steps_per_epoch)
+    # --max-steps has to feed the warmup arithmetic too. HF stops the run at
+    # max_steps but warmup_steps is whatever we pass here, so computing it from
+    # the epoch total would hand a matched-step grid a DIFFERENT warmup fraction
+    # per cell -- reintroducing the schedule confound the flag exists to remove.
+    if a.max_steps > 0:
+        _total_steps = a.max_steps
     _warmup_steps = math.ceil(_total_steps * a.warmup_ratio)
     print(f"schedule: {_total_steps} optimiser steps "
-          f"({_steps_per_epoch}/epoch x {a.epochs}), "
+          f"({_steps_per_epoch}/epoch x {a.epochs}"
+          f"{', capped by --max-steps' if a.max_steps > 0 else ''}), "
           f"warmup {_warmup_steps} (ratio {a.warmup_ratio})")
 
     args = TrainingArguments(
         output_dir=a.out, per_device_train_batch_size=a.batch,
         gradient_accumulation_steps=a.accum, num_train_epochs=a.epochs,
-        learning_rate=a.lr, lr_scheduler_type="cosine",
+        learning_rate=a.lr, lr_scheduler_type=a.lr_scheduler,
+        max_steps=a.max_steps,
         warmup_steps=_warmup_steps,
         weight_decay=0.0, bf16=_use_bf16, fp16=not _use_bf16,
         gradient_checkpointing=True,

@@ -97,6 +97,22 @@ def parse_args() -> argparse.Namespace:
 
     # Training hyperparams (choose conservative defaults for 10GB VRAM)
     parser.add_argument("--num_train_epochs", type=float, default=1.0)
+    # A GRID WHOSE CELLS HOLD DIFFERENT AMOUNTS OF DATA CANNOT BE COMPARED ON
+    # EPOCHS. Each cell then runs its cosine decay over its own step count, so
+    # the cells differ in learning-rate trajectory as well as in data, and only
+    # completed runs are comparable at all -- the confound recorded in F88.
+    # Pinning max_steps across cells makes the comparison "same compute, more
+    # unique data", which is the question. -1 keeps the epoch-driven default.
+    parser.add_argument("--max_steps", type=int, default=-1,
+                        help="hard optimiser-step cap, shared across grid "
+                             "cells; -1 = derive from --num_train_epochs")
+    parser.add_argument("--lr_scheduler", default="cosine",
+                        choices=["cosine", "linear", "constant",
+                                 "constant_with_warmup", "cosine_with_restarts",
+                                 "polynomial", "inverse_sqrt"],
+                        help="was hard-coded cosine; exposed so a matched-step "
+                             "grid can use a schedule that does not depend on "
+                             "knowing the end of training in advance")
     parser.add_argument("--per_device_train_batch_size", type=int, default=1)
     parser.add_argument("--per_device_eval_batch_size", type=int, default=1)
     parser.add_argument("--gradient_accumulation_steps", type=int, default=32)
@@ -443,6 +459,10 @@ def main():
     _ta_kwargs = dict(
         output_dir=args.output_dir,
         num_train_epochs=args.num_train_epochs,
+        # HF treats max_steps > 0 as an override of num_train_epochs and -1 as
+        # "use epochs", so passing it unconditionally is safe and leaves every
+        # existing invocation unchanged.
+        max_steps=args.max_steps,
         per_device_train_batch_size=args.per_device_train_batch_size,
         per_device_eval_batch_size=args.per_device_eval_batch_size,
         gradient_accumulation_steps=args.gradient_accumulation_steps,
@@ -453,7 +473,7 @@ def main():
         eval_steps=args.eval_steps,
         save_steps=computed_save_steps,
         save_total_limit=args.save_total_limit,
-        lr_scheduler_type="cosine",
+        lr_scheduler_type=args.lr_scheduler,
         # NOT None. In transformers 4.55, report_to=None resolves to ['wandb'] --
         # "every installed integration" -- which is the opposite of what
         # --report_to none asks for. Measured, not assumed: None -> ['wandb'],
