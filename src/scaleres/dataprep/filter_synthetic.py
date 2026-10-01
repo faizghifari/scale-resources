@@ -6,16 +6,29 @@ s_disc live here, and this programme has twice shipped a filter that later
 turned out to be wrong (F35, F38), so raw rescoreable output is the safer
 artifact. This is where the judgement gets applied.
 
-Four gates, in cost order so the cheap ones run first:
+Five gates, in cost order so the cheap ones run first:
 
-  1. DEGENERATE TEXT. ~1% of generations are repetition loops that ran to the
+  1. WEB BOILERPLATE. The CPT'd generator emits links; the exemplar pool barely
+     matters. Measured 2026-10-01 across every clean corpus, holding the pool
+     fixed at the old (0-625,431) range: the older generator produced URLs in
+     0.009-0.010% of kept docs (ban_100M_real2, ban_real2, ban_ctrl) while the
+     current llamatuned generator produces 0.514% on that SAME pool
+     (ban_107M_llamatuned) -- a 50x jump. Switching pool moves it only ~20-25%
+     further (cbn old pool 0.250% -> cbn ext1 0.295%). An earlier note here
+     blamed the FineWeb-derived ext1 pool on a 0.64%-vs-0.01% comparison; that
+     comparison confounded pool with generator and was wrong. The gate is still
+     right, for a different reason: it must run on EVERY current-generator
+     corpus, not just ext1 ones. The degenerate-text gate below catches only the
+     long ones, because it triggers on token length. A Balinese sentence built
+     around a link is not useful training text, so the doc goes.
+  2. DEGENERATE TEXT. ~1% of generations are repetition loops that ran to the
      token cap -- tails like " a a a a a a a a ..." (F48). They are caught by
      the repetition heuristics in quality_utils, which reject 100% of capped
      docs and 1.3% of normal ones. This is the gate the operator asked to be
      sure of.
-  2. EXACT DUPLICATES on normalised text.
-  3. LANGUAGE ID via GlotLID, using the language's accept-list.
-  4. s_disc, the discriminative language score, at a configurable threshold.
+  3. EXACT DUPLICATES on normalised text.
+  4. LANGUAGE ID via GlotLID, using the language's accept-list.
+  5. s_disc, the discriminative language score, at a configurable threshold.
 
 Each gate's removals are counted and reported separately, because "how much did
 we lose and to what" is the number that tells you whether a corpus is healthy or
@@ -42,6 +55,10 @@ sys.path.insert(0, str(ROOT / "autoresearch/exp"))
 REPORT = ROOT / "autoresearch/experiments/results/filter_synthetic.json"
 
 WS = re.compile(r"\s+")
+# Deliberately conservative: an explicit scheme or a www. host, nothing that
+# guesses at bare domains. This is the exact pattern every URL-rate figure in the
+# docstring was measured with, and a false positive here deletes real Balinese.
+URL = re.compile(r"(?:https?|ftp)://|\bwww\.", re.I)
 
 
 def norm(t: str) -> str:
@@ -63,6 +80,8 @@ def main():
     ap.add_argument("--chars-per-token", type=float, default=3.99)
     ap.add_argument("--no-lid", action="store_true",
                     help="skip GlotLID (heuristics + s_disc only)")
+    ap.add_argument("--keep-urls", action="store_true",
+                    help="keep docs containing a URL (reproduces pre-2026-09-30 runs)")
     a = ap.parse_args()
 
     from scaleres.dataprep.quality_utils import evaluate_text, LANG_CONFIGS
@@ -100,21 +119,26 @@ def main():
                     drop["empty"] += 1
                     continue
 
-                # 1. degenerate / repetition / malformed tokens
+                # 1. web boilerplate carried over from the FineWeb-derived pool
+                if not a.keep_urls and URL.search(text):
+                    drop["url"] += 1
+                    continue
+
+                # 2. degenerate / repetition / malformed tokens
                 ev = evaluate_text(text, cfg, lid=None)
                 if not ev.ok:
                     drop["heuristic"] += 1
                     heur_reason[ev.reason] += 1
                     continue
 
-                # 2. exact duplicate
+                # 3. exact duplicate
                 key = h(norm(text))
                 if key in seen:
                     drop["duplicate"] += 1
                     continue
                 seen.add(key)
 
-                # 3. language id
+                # 4. language id
                 if lid is not None:
                     ok, reason, label, prob = lid(text, a.lang)
                     lid_labels[label or "none"] += 1
@@ -122,7 +146,7 @@ def main():
                         drop["lid"] += 1
                         continue
 
-                # 4. discriminative language score
+                # 5. discriminative language score
                 sd = s_disc_score(text, a.lang)
                 if sd < a.s_disc_min:
                     drop["s_disc"] += 1
@@ -146,6 +170,7 @@ def main():
         "input": a.inp, "output": str(out_path),
         "lang": a.lang, "scorer_version": SCORER_VERSION,
         "s_disc_min": a.s_disc_min, "lid": not a.no_lid,
+        "url_gate": not a.keep_urls,
         "docs_in": n_in, "docs_kept": kept,
         "keep_rate": round(kept / max(1, n_in), 4),
         "est_tokens_kept": int(est), "chars_kept": kept_chars,
