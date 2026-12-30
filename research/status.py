@@ -37,7 +37,7 @@ MARK = {"done": "[x]", "doing": "[~]", "todo": "[ ]",
         "blocked": "[!]", "dropped": "[-]", "superseded": "[s]"}
 # who should do it -- see the header of registry/tasks.yaml
 DELEG_COLOR = {"script": "dim", "hermes": "cyn", "lead": "yel"}
-LANES = ("gpu", "infra", "cpu-net", "analysis", "writing", "decision")
+LANES = ("gpu", "infra", "cpu-net", "cpu", "analysis", "writing", "decision")
 
 
 def load(name):
