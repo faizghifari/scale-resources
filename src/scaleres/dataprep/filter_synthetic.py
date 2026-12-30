@@ -34,6 +34,15 @@ Each gate's removals are counted and reported separately, because "how much did
 we lose and to what" is the number that tells you whether a corpus is healthy or
 whether the generator drifted.
 
+min / ace / bug have no s_disc and no LID accept-list, so gates 4 and 5 differ:
+  4. GlotLID top label must be the target (no probability bar: real ace text sits
+     below 0.5 in ~9% of docs).
+  5. The S2.26 target-vs-Indonesian marker screen. bug's fitted threshold (0.25)
+     flags genuine Buginese, so it is capped at 0: drop only text that carries more
+     Indonesian than Buginese markers. Unscorable text is kept.
+  Off-language: only the Hangul-script check. The romanised-Korean marker list
+  flags genuine Acehnese synthetic text (geu, nan, ...), so it is not applied.
+
     python -m scaleres.dataprep.filter_synthetic \\
         --in dataset/synthetic_raw/ban_real2 --lang balinese \\
         --out dataset/synthetic_clean/ban_real2
@@ -59,6 +68,8 @@ WS = re.compile(r"\s+")
 # guesses at bare domains. This is the exact pattern every URL-rate figure in the
 # docstring was measured with, and a false positive here deletes real Balinese.
 URL = re.compile(r"(?:https?|ftp)://|\bwww\.", re.I)
+# Languages scored with the neighbour screen instead of s_disc.
+EXPANSION = ("min", "ace", "bug")
 
 
 def norm(t: str) -> str:
@@ -72,7 +83,7 @@ def h(t: str) -> str:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--in", dest="inp", required=True)
-    ap.add_argument("--lang", required=True, choices=["balinese", "cirebonese"])
+    ap.add_argument("--lang", required=True, choices=["balinese", "cirebonese", *EXPANSION])
     ap.add_argument("--out", required=True)
     ap.add_argument("--s-disc-min", type=float, default=0.0)
     ap.add_argument("--max-tokens", type=int, default=0,
@@ -85,13 +96,30 @@ def main():
     a = ap.parse_args()
 
     from scaleres.dataprep.quality_utils import evaluate_text, LANG_CONFIGS
-    from s_disc import s_disc_score, SCORER_VERSION
+    expansion = a.lang in EXPANSION
+    # evaluate_text(lid=None) uses only the repetition/length heuristics, which are
+    # language-agnostic, so the expansion languages borrow the Balinese config.
+    cfg = LANG_CONFIGS["balinese" if expansion else a.lang]
+    lid = score = None
+    if expansion:
+        from scaleres.dataprep import screen_neighbour as sn, screen_offlanguage as so
+        fit = sn.fit(a.lang)
+        thr = min(fit["thr"], 0.0)
+        SCORER_VERSION, score_key = "S2.26-neighbour", "neighbour"
+        if not a.no_lid:
+            from scaleres.dataprep.quality_utils import GlotLanguageIdentifier
+            from lid_utils import GLOTLID_MODEL
+            glid = GlotLanguageIdentifier(GLOTLID_MODEL, cfg)
 
-    cfg = LANG_CONFIGS[a.lang]
-    lid = None
-    if not a.no_lid:
-        from lid_utils import check_text
-        lid = check_text
+            def lid(text, lang):
+                label, prob = glid.predict(text.replace("\n", " "))
+                return label == f"{lang}_latn", None, label, prob
+    else:
+        from s_disc import s_disc_score, SCORER_VERSION
+        score_key = "s_disc"
+        if not a.no_lid:
+            from lid_utils import check_text
+            lid = check_text
 
     files = sorted(Path(a.inp).glob("*.jsonl"))
     out_dir = Path(a.out)
@@ -146,19 +174,29 @@ def main():
                         drop["lid"] += 1
                         continue
 
-                # 5. discriminative language score
-                sd = s_disc_score(text, a.lang)
-                if sd < a.s_disc_min:
-                    drop["s_disc"] += 1
-                    continue
+                # 5. discriminative language score (neighbour screen for EXPANSION)
+                if expansion:
+                    if so.hangul_share(text) >= so.HANGUL_SHARE:
+                        drop["hangul"] += 1
+                        continue
+                    sd = sn.score(text, fit["tm"], fit["nm"])
+                    if sd is not None and sd < thr:
+                        drop["indonesian_like"] += 1
+                        continue
+                else:
+                    sd = s_disc_score(text, a.lang)
+                    if sd < a.s_disc_min:
+                        drop["s_disc"] += 1
+                        continue
 
                 fout.write(json.dumps(
-                    {"text": text, "s_disc": round(sd, 4),
+                    {"text": text, score_key: None if sd is None else round(sd, 4),
                      "src_i": r.get("src_i"), "latent": r.get("latent")},
                     ensure_ascii=False) + "\n")
                 kept += 1
                 kept_chars += len(text)
-                sdisc_kept.append(sd)
+                if sd is not None:
+                    sdisc_kept.append(sd)
                 if a.max_tokens and kept_chars / a.chars_per_token >= a.max_tokens:
                     break
             if a.max_tokens and kept_chars / a.chars_per_token >= a.max_tokens:
@@ -169,14 +207,15 @@ def main():
     summary = {
         "input": a.inp, "output": str(out_path),
         "lang": a.lang, "scorer_version": SCORER_VERSION,
-        "s_disc_min": a.s_disc_min, "lid": not a.no_lid,
+        "s_disc_min": None if expansion else a.s_disc_min, "lid": not a.no_lid,
+        **({"neighbour_thr": thr, "neighbour_detect": round(fit["detect"], 4)} if expansion else {}),
         "url_gate": not a.keep_urls,
         "docs_in": n_in, "docs_kept": kept,
         "keep_rate": round(kept / max(1, n_in), 4),
         "est_tokens_kept": int(est), "chars_kept": kept_chars,
         "dropped": dict(drop), "heuristic_reasons": dict(heur_reason),
         "lid_labels": dict(lid_labels.most_common(8)),
-        "s_disc_median": round(sdisc_kept[len(sdisc_kept) // 2], 4) if sdisc_kept else None,
+        f"{score_key}_median": round(sdisc_kept[len(sdisc_kept) // 2], 4) if sdisc_kept else None,
         "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
     print(json.dumps(summary, indent=1, ensure_ascii=False))
