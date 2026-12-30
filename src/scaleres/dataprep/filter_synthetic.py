@@ -34,6 +34,10 @@ Each gate's removals are counted and reported separately, because "how much did
 we lose and to what" is the number that tells you whether a corpus is healthy or
 whether the generator drifted.
 
+A sixth gate, PROMPT LEAK, applies to every language: the CPT'd generator sometimes
+writes its own chat template or system instruction into the output (found
+2026-12-29, ~0.1% of docs in the ban and cbn corpora filtered before that date).
+
 min / ace / bug have no s_disc and no LID accept-list, so gates 4 and 5 differ:
   4. GlotLID top label must be the target (no probability bar: real ace text sits
      below 0.5 in ~9% of docs).
@@ -68,6 +72,35 @@ WS = re.compile(r"\s+")
 # guesses at bare domains. This is the exact pattern every URL-rate figure in the
 # docstring was measured with, and a false positive here deletes real Balinese.
 URL = re.compile(r"(?:https?|ftp)://|\bwww\.", re.I)
+# Chat-template headers, special tokens, and the generator's instruction echoed back.
+# The echo is usually PARAPHRASED into the target language or Javanese, so matching the
+# system prompt verbatim finds only a small part of it (cbn: 36 docs verbatim, ~0.7%
+# with these). Patterns were read for precision on the clean corpora; "penulis ... mahir"
+# (genuine Balinese about skilled poets) and "Tugas:" (genuine Cirebonese worksheets)
+# were rejected as false positives. Still a lower bound.
+LEAK = re.compile(
+    r"Cutting Knowledge Date|Today Date:|<\|[a-z0-9_]+\|>|"
+    r"Kamu adalah penulis bahasa|Tugasmu\w{0,2}\s*:\s*(?:menulis|nulis|tulis)|"
+    r"\b4\s?[-–—]\s?8\s+(?:kalimat|ukara)|"
+    r"\bSATU\b[^.\n]{0,30}\b(?:paragraf|kalimat|ukara)\b|"
+    r"\b(?:HANYA|KANTOS)\b[^.\n]{0,20}\b(?:bahasa|basa|Basa)\b|ATURAN KETAT|"
+    r"BUKAN (?:bahasa|basa) Jawa standar|"
+    r"gaya alami (?:lan|dan|tur) bervariasi|Jawa \w+ Solo/Yogya|4-8 sentences|"
+    r"(?i:\bteks (?:bahasa |basa )?indon[eé]sia\b[^.\n]{0,60}\bkonteks\b)|"
+    r"(?i:terje?mah\w*[^.\n]{0,30}\bkalimat (?:demi|per|antawis) kalimat)")
+
+# Every LEAK alternative contains one of these (lowercased). Checking them first is
+# several times faster than running the regex over every document.
+LEAK_HINTS = ("cutting knowledge", "today date", "<|", "penulis bahasa", "tugasmu", "satu",
+              "hanya", "kantos", "aturan ketat", "bukan", "onteks", "kalimat", "ukara",
+              "gaya alami", "solo/yogya", "4-8 sentences")
+
+
+def has_leak(text: str) -> bool:
+    low = text.lower()
+    return any(k in low for k in LEAK_HINTS) and LEAK.search(text) is not None
+
+
 # Languages scored with the neighbour screen instead of s_disc.
 EXPANSION = ("min", "ace", "bug")
 
@@ -150,6 +183,10 @@ def main():
                 # 1. web boilerplate carried over from the FineWeb-derived pool
                 if not a.keep_urls and URL.search(text):
                     drop["url"] += 1
+                    continue
+
+                if has_leak(text):
+                    drop["prompt_leak"] += 1
                     continue
 
                 # 2. degenerate / repetition / malformed tokens
