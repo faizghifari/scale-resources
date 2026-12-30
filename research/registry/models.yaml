@@ -1,0 +1,177 @@
+# What each trained model IS -- its purpose, its data mixture, and what it was
+# used to conclude. Parameter counts, steps, losses and checkpoints are read
+# from disk by scan.py and are not repeated here.
+#
+# `mixture` is the field that keeps being reconstructed from memory months
+# later. Write it down at training time, in order, with the multiplier.
+
+meta:
+  updated: 2026-09-02
+
+models:
+
+  Balinese-SmallLM-FilteredAll-stage1:
+    lang: ban
+    track: from-scratch
+    tokenizer: models/tokenizers_v3/ban_16k
+    purpose: "Stage 1 of the two-stage Balinese baseline -- the bulk pretraining pass (3,233 steps/epoch)."
+    mixture: "real x4 + all filtered synthetic arms"
+    status: reference
+
+  Balinese-SmallLM-FilteredAll:
+    lang: ban
+    track: from-scratch
+    tokenizer: models/tokenizers_v3/ban_16k
+    purpose: "Stage 2 continuing from -stage1 on a much smaller set (138 steps/epoch). The checkpoint used across the arm comparisons."
+    mixture: "real x4 + all filtered synthetic arms"
+    status: reference
+    warn: >
+      The top-level weights are the FINAL epoch, not the best. Every
+      from-scratch run here peaks at its first eval and then overfits
+      monotonically -- this one 3.291 (step 138) -> 3.662 (step 690), stage1
+      3.376 (step 3,233) -> 3.929 (step 16,165). Load
+      best_checkpoint, not the directory root, or you are comparing overfit
+      models. Applies to SynthOnly and Reference10M too.
+
+  Balinese-SmallLM-SynthOnly:
+    lang: ban
+    track: from-scratch
+    tokenizer: models/tokenizers_v3/ban_16k
+    purpose: "Synthetic-only control -- isolates how much of the mixture gain is the real data."
+    mixture: "synthetic only, no real"
+    status: reference
+
+  Indonesian-SmallLM-Reference10M:
+    lang: ind
+    track: from-scratch
+    purpose: "Indonesian reference at a matched 10M-token budget. Anchors what this size class can do with an easy language."
+    mixture: "10M Indonesian tokens"
+    status: reference
+
+  Cirebonese-SmallLM-JavMix10x:
+    lang: cbn
+    track: from-scratch
+    tokenizer: models/tokenizers_v3/cbn_jav_16k
+    purpose: "The run behind the 42x exchange rate (F1). Real Javanese mixed at 10x against the Cirebonese base."
+    mixture: "cbn real + jav real x10, plain concatenation"
+    status: load-bearing
+    note: "Mechanism is plain concatenation. S3 exists because that choice was never ablated."
+
+  G0-ban-midtrain-mcqa:
+    lang: ban
+    track: midtrain
+    purpose: "Gate G0, light arm -- 22 optimizer steps of MCQA format only."
+    mixture: "mcqa_fmt_bali only, 2 epochs over the same 5,632 blocks = 11,264 MCQA block-passes"
+    hparams: "lr 5e-5, accum 32, bs 16 (eff. 512), 22 steps"
+    status: diagnostic
+    result: "acc 0.2505 [0.211,0.290]; 2 labels used, top share 64.8%; eval loss 4.183"
+
+  G0-ban-midtrain-strong:
+    lang: ban
+    track: midtrain
+    purpose: "Gate G0, strong arm -- 8 epochs of MCQA format only."
+    mixture: "mcqa_fmt_bali only, 8 epochs over 5,632 blocks = 45,056 MCQA block-passes"
+    hparams: "lr 2e-4, accum 2, bs 16 (eff. 32), 1,408 steps"
+    status: diagnostic
+    result: "acc 0.2335 [0.195,0.272]; all 5 labels, top share 36.7% (best collapse); eval loss 7.318 -- language modelling destroyed (F10)"
+    warn: >
+      This run has been recorded as "176 steps" in earlier write-ups. That is
+      wrong: 176 is steps PER EPOCH; the run is 1,408 steps over 8 epochs, and
+      eval loss degrades monotonically across them (5.030 / 5.572 / 6.118 /
+      6.564 / 6.879 / 7.125 / 7.273 / 7.318). Any "match the 176-step
+      configuration" instruction means match 8 epochs. Corrected 2026-09-02
+      from trainer_state.json.
+
+  G0-ban-midtrain-mix-matched:
+    lang: ban
+    track: midtrain
+    purpose: "S1.1 -- the de-confounding control for G0. Mixture at the STRONG arm's exact hyperparameters, so only the presence of Balinese text differs."
+    mixture: "mcqa_fmt_bali + ban_clean_v6_train, 8 epochs, 17,152 blocks/epoch at seq_len 1024"
+    hparams: "lr 2e-4, accum 2, bs 16 (eff. 32), 4,288 steps -- matched to G0-ban-midtrain-strong"
+    status: diagnostic
+    result: "eval loss 2.163 best / 2.394 final (baseline 4.175, format-only 7.318); acc 0.242; 3 labels, top share 0.877, TVD 0.616"
+    note: >
+      Init from Balinese-SmallLM-FilteredAll, tokenizer from
+      G0-ban-midtrain-strong, val on ban_clean_v6_val, seed 42.
+      Its block count exposes a problem with the ORIGINAL mix run: this run
+      gets 17,152 blocks/epoch, where the original's 713 steps x 4 accum x 16
+      implies 45,632. The original's data composition is not recoverable --
+      TrainingArguments does not store dataset paths -- so the "~12% MCQA /
+      ~40,000 Balinese blocks" figure in F11 is an inference from step
+      arithmetic that does not reproduce, and must not be quoted. This run's
+      composition is documented above, which is the whole point of this field.
+
+  G0-ban-midtrain-mix:
+    lang: ban
+    track: midtrain
+    purpose: "Gate G0, mixture arm -- MCQA format mixed with Balinese text."
+    mixture: "mcqa_fmt_bali + ban_clean_v6_train, 1 epoch = 45,632 blocks of which ~5,632 (12%) are MCQA"
+    hparams: "lr 1e-4, accum 4, bs 16 (eff. 64), 713 steps"
+    status: confounded
+    result: "acc 0.2378 [0.199,0.276]; top share 89.0%; eval loss 3.975 -- BELOW the 4.175 baseline"
+    warn: >
+      Four hyperparameters differ from the other arms, not one: learning rate,
+      gradient accumulation, epochs and mixture (F11). This arm saw the format
+      data 8x LESS than the strong arm, not more. The eval-loss result stands;
+      the collapse comparison does not. S1.1 re-runs it at 8 epochs with lr and
+      effective batch matched to the strong arm.
+
+# External candidates under evaluation, not trained here.
+generators:
+
+  Gemma-SEA-LION-v4.5-E2B:
+    kind: gguf
+    status: evaluated
+    result: "s_disc median +0.171 under the FIXED scorer (was +0.339); 419 chars/doc, 189.7 raw ch/s"
+    warn: >
+      Two independent problems. (1) Writes fluent Javanese and the legacy gate
+      rewards it 99.2% (F12). (2) It is a THINKING model and the recorded
+      364.6 tok/s counted English chain-of-thought as output -- 0.56 chars per
+      counted token against a 3.52 no-think reference, so ~85% was never
+      emitted (F26). Always send chat_template_kwargs {"enable_thinking": false}.
+      Local GGUF sha256 8e9b4b48..d923 matches the remote LFS oid.
+
+  Qwen3-4B-Instruct-Q5KM:
+    kind: gguf
+    status: evaluated
+    result: "534.1 raw ch/s / 200.3 s_disc-gated; s_disc median +0.417 under the FIXED scorer (was +0.557); 348.9 chars/doc"
+    note: >
+      Measured on taco, not estimated: 2.8x SEA-LION's raw throughput
+      (534.1 vs 189.7 ch/s) but only 1.25x once gated on s_disc
+      (200.3 vs 159.7), because it passes 37.5% against 84.2%. An earlier "~3x
+      usable" figure was a projection from the reasoning-contaminated numbers
+      and applies to raw throughput only.
+      It does NOT write short -- 349 chars against SEA-LION's 392; the
+      "133 tok/doc" figure just reflects that it does not pad with reasoning
+      (F26). Its real weakness is LID: it fails ~60% of the time, scattering
+      across ind/sun/bew/ban.
+
+  Qwen3-1.7B-Q8:
+    kind: gguf
+    status: evaluated
+    result: "103.7 usable ch/s (s_disc-gated); s_disc median +0.427 under the FIXED scorer, 82.5% positive"
+    note: "Joint best on language with Qwen3-4B after the Sundanese screen fix (F36), despite being the smallest candidate. Low LID pass rate (20.8%) is its weakness."
+
+  Llama-SEA-LION-v3.5-8B-R-Q5KM:
+    kind: gguf
+    status: evaluated
+    result: "141.2 usable ch/s; s_disc median +0.187 under the FIXED scorer (was +0.479 before it)"
+    warn: >
+      Was briefly recorded as the quality leader. That was an artifact of the
+      missing Sundanese screen -- its median falls 61% once Sundanese is
+      contrasted, the largest drop of any candidate, and its pass rate goes
+      93.3% -> 67.5% (F36). It is a reasoning variant and still emits
+      chain-of-thought at 1.11 ch/tok even with enable_thinking disabled.
+  tiny-aya-global:
+    kind: gguf
+    status: queued
+    note: "CohereLabs, 3.35B. Covers only jv/ms/id among Indonesian languages -- none of ban/cbn/min/ace/mak. Expect it to fail; run it to record that."
+  Komodo-7B:
+    kind: hf
+    status: queued
+    note: "Yellow-AI-NLP/komodo-7b-base. Covers ban/ace/min/bug/jv/su/bjn but NOT mak -- independent corroboration of F14. Its paper (arXiv 2403.09362) names Indonesian textbooks grades 1-12 as pretraining data, and uses OpenHathi-style alternate-parallel training."
+
+  gpt-oss-120b:
+    kind: api
+    status: retired
+    note: "The incumbent that produced most of the existing synthetic corpus. Retired by user decision 2026-09-01. Its token ratio to ban_16k is 0.641 (F8) and applies to nothing else."

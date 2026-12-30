@@ -1,0 +1,325 @@
+# Open and closed decisions. A decision leaves this file only by being made.
+#
+# status: open | recommended | decided | superseded
+#   recommended = there is a recommendation on record and a reason, but the
+#                 user has not confirmed it. Treat as provisional in writing.
+# Every decided entry keeps `decided_on` and `because`, so a later reversal is
+# a visible change of mind rather than a quiet drift.
+
+meta:
+  updated: 2026-09-02
+
+decisions:
+
+- id: D1
+  question: "Which injection method -- synthetic, translation, alternate-parallel, code-mix curriculum, cross-lingual transfer, or merging?"
+  status: recommended
+  recommendation: "None yet -- they are two axes, not six alternatives. Screen them (S3) rather than choosing."
+  because: >
+    Axis A is what the extra tokens ARE (real neighbour / synthetic / MT / parallel);
+    axis B is HOW they enter training (concat / alt-par / curriculum / staged /
+    merge). The six options in the notes mix the two axes, so "choose one" is not
+    a well-formed question. S3 screens axis B with the source fixed; S4 varies
+    axis A with the mechanism fixed.
+  blocks: [S3, S4]
+
+- id: D2
+  question: "What data scale for each training stage?"
+  status: recommended
+  recommendation: "Goldfish tiers (5MB / 10MB / 100MB / 1GB, <=125M params) as the per-language reference; BabyLM strict-small as the sanity floor."
+  because: >
+    Goldfish is the only reference that publishes per-language baselines for
+    exactly this size class and covers bug_latn, so its tiers are both a scale
+    decision and free comparison points. nanochat sets the STAGE STRUCTURE
+    (tokenizer -> pretrain -> midtrain -> SFT) but its scale is far above what
+    these corpora support.
+  blocks: [S6a]
+
+- id: D3
+  question: "How to use Indonesian and Javanese?"
+  status: recommended
+  recommendation: "As a measured variable, not a fixed ingredient -- that is what S3 and S4 are."
+  because: >
+    The 42x exchange rate says a neighbour token is worth far more than a
+    synthetic one, but it was measured once, on one language pair, with one
+    mechanism (plain concatenation). Both its generality across distance (S4)
+    and its dependence on the mechanism (S3) are unmeasured.
+
+- id: D4
+  question: "Which model generates the synthetic data?"
+  status: recommended
+  decided_on: 2026-09-02
+  recommendation: >
+    BALINESE: Gemma-SEA-LION-v4.5-E2B -- decided, on three agreeing signals.
+    CIREBONESE: NO VERDICT. The ranking was withdrawn the same day (F38); no
+    candidate demonstrably writes Cirebonese.
+  because: >
+    Measured on both languages, n=120 each, thinking disabled, one scorer
+    version (F37). Balinese: SEA-LION +1.732 median / 93.3% pass against Qwen's
+    -0.271 / 6.7%. Cirebonese: Qwen3-4B +0.417 / 87.5% against SEA-LION's
+    +0.171 / 72.5%. Neither ordering is close, and they point opposite ways --
+    Balinese is in SEA-LION's declared coverage while Cirebonese is in no
+    model's pretraining data at all (F13).
+    Qwen3-1.7B ties Qwen3-4B on Cirebonese median (+0.427 vs +0.417) at a third
+    the size; 4B is preferred only for its higher pass rate (87.5% vs 82.5%).
+    If generation cost ever binds, 1.7B is a defensible swap.
+    Disable thinking on every candidate (F26) and never select on the legacy LID
+    pass rate (F12).
+  caveat: >
+    WITHDRAWN FOR CIREBONESE, 2026-09-02, hours after being recorded. Reading
+    the generated text showed the top-ranked candidate writes colloquial Jakarta
+    Indonesian, which the scorer does not screen -- slang scores +0.439 against
+    Qwen's +0.417 median (F38). The ranking measured a blind spot, not a
+    capability. Choosing a Cirebonese generator needs either a
+    colloquial-Indonesian screen corpus or, better, the blind fluency sample.
+    Balinese stands: the scorer, the LID labels and the raw text all agree, and
+    it reaches 68% of the real-corpus anchor at a 93.3% pass rate.
+  blocks: [S1.3, S3, S5]
+
+- id: D11
+  question: "Do we start synthetic generation at scale now, and with what recipe?"
+  status: recommended
+  decided_on: 2026-09-02
+  recommendation: >
+    BALINESE: yes, but pilot before scale. Recipe = Gemma-SEA-LION-v4.5-E2B,
+    thinking disabled, Arm A exemplar + lexicon glosses + k=4 retrieved parallel
+    sentence pairs. Generate ~10-20M tokens (12-25 fleet-hours), run S1.9
+    against the existing corpus, and only then scale.
+    CIREBONESE: no. Do not generate at scale.
+  because: >
+    The Balinese half is evidenced from three directions that agree: s_disc
+    +1.828 median against a real-corpus anchor of +2.532, 99.2% pass, and raw
+    text that is unmistakably Balinese on inspection (F37). Adding parallel
+    examples is significant on the mean and removes failures (F41) at no length
+    cost. Measured throughput is 202k training-tokens/hour/GPU, 0.81M/hour
+    across the four free GPUs.
+    The reason to pilot rather than scale is that 316.24M synthetic Balinese
+    tokens ALREADY exist against 14.09M real ones -- more of the same is the
+    axis F1 measured as low-yield. What is unknown is whether the IMPROVED
+    recipe trains better than the old corpus, and that is a training question,
+    not a generation question. 10-20M matched tokens answers it for a day of
+    fleet time; scaling first would spend five days to learn the same thing
+    later.
+    The Cirebonese half is blocked on evidence, not compute. No candidate
+    demonstrably writes Cirebonese: the top-ranked model writes colloquial
+    Jakarta Indonesian, which the scorer does not screen (F38), and translation
+    fails equally (F34). Generating at scale now would manufacture a large
+    Javanese/Indonesian corpus labelled Cirebonese -- the exact failure that
+    produced the 7% English contamination in Balinese (F7), at far larger scale.
+  blocked_by_for_cirebonese: >
+    (1) S1.8, a colloquial-Indonesian screen corpus, so the scorer stops
+    rewarding slang; (2) a native-speaker blind fluency sample, which is the
+    only thing that can distinguish "least-bad" from "acceptable". Neither is
+    GPU work.
+  note: >
+    Two things NOT to do. Do not use Google Translate as a data source (dropped,
+    S1.7) -- the contribution is synthetic generation, and GT covers Balinese
+    but not Cirebonese, which would break the only comparison that matters. And
+    do not scale Cirebonese generation on the argument that some data beats no
+    data; an unusable corpus is worse than an absent one because it silently
+    contaminates every downstream result.
+
+- id: D5
+  question: "Use a closed model via API for generation or translation?"
+  status: open
+  recommendation: "Not until the scale decision (D2) is made -- the cost is a function of it."
+  because: >
+    Any API spend is a cost-incurring external action requiring explicit
+    go-ahead, and >5 independent calls must go through the provider's batch
+    endpoint. Costing it before D2 fixes the token budget would be guesswork.
+
+- id: D6
+  question: "One paper or two?"
+  status: recommended
+  recommendation: "Two, split by CONTRIBUTION -- never by language."
+  because: >
+    Paper 1 (resource + measurement, gated on S4) carries the 42x exchange rate,
+    the distance gradient and the instrument post-mortem; its central result is
+    already three-seed replicated, so it removes single-point-of-failure risk.
+    Paper 2 (method, gated on S5) needs Paper 1's neighbour baseline published
+    before Arm E is a claim rather than a number. Splitting by language instead
+    reads as salami-slicing and destroys the gradient argument, which needs
+    every language in one table.
+  alternative: "One paper plus a Hub resource release, Arm E as a section, if writing capacity binds."
+
+- id: D8
+  question: "Where does generation run -- the local 4060 Ti, or the remote RTX 2080 Tis in Docker?"
+  status: decided
+  decided_on: 2026-09-02
+  recommendation: "Split the hardware by role: generation on taco, modelling on the local 4060 Ti."
+  because: >
+    The reason is scheduling, not speed. Generation and training were contending
+    for the same 4060 Ti, so the generation and modelling workstreams only looked
+    parallel. Splitting them makes the concurrency real and permanent, which is
+    worth more than the 2080 Ti's lower per-GPU throughput.
+    Environment verified 2026-09-02 by probe: `ssh taco` -> `docker exec faiz`.
+    Eight RTX 2080 Ti (11 GB each, driver 595.71.05); GPUs 0-3 are running
+    Hermes (Qwen-3.6-27B-Q4_K_XL) and must not be touched, GPUs 4-7 are free ->
+    pin CUDA_VISIBLE_DEVICES=4,5,6,7 for 44 GB usable. Container image
+    nvidia/cuda:12.8.1-cudnn-devel-ubuntu24.04, CUDA 12.8 + gcc 13.3, cmake
+    3.28.3, 372 GB free, outbound HTTPS to huggingface.co works, ports
+    10080-10081 published on 0.0.0.0.
+    llama.cpp is ALREADY BUILT at /root/llama.cpp/build/bin/ (llama-server,
+    llama-cli) at commit 4f0e43da6, 2026-05-21. There is no torch and no pip in
+    the container, so it is a llama.cpp-only box -- which is exactly what the
+    generation role needs and confirms the llama.cpp path rather than anything
+    vLLM-shaped. sm_75 constraints stand regardless: no bf16, no FlashAttention,
+    no FP8, Marlin needs sm_80.
+  reverses_if: "Generation throughput on 4 x 2080 Ti falls below what the local 4060 Ti was delivering, in which case the split costs more than it buys."
+  note: >
+    Two things to watch. Hermes shares the host, so heavy generation contends
+    with it for CPU, RAM and PCIe even though the GPUs are disjoint -- do not
+    delegate to Hermes and saturate taco at the same time. And the user has
+    offered more 2080 Tis if this works, so measure throughput properly on the
+    first run rather than eyeballing it.
+
+- id: D9
+  question: "What gets delegated to the Hermes agent, and what does not?"
+  status: recommended
+  recommendation: "Split by FAILURE MODE, not by task size: script it if it is deterministic, delegate it if a wrong answer is obvious, keep it if a wrong answer is silent."
+  because: >
+    Most of what looks delegable here is not an LLM task at all -- pulling and
+    cleaning corpora, deduplicating shards, running a bake-off across candidates
+    are loops, and putting any model in that path adds a failure mode without
+    removing work. Hermes earns its place on high-volume shallow extraction
+    where the output is checkable at a glance: reading dataset cards and paper
+    abstracts for released data, and later mining textbook pages for paradigm
+    tables.
+    What it must never touch is anything that decides what enters a corpus.
+    Hermes fabricates content when a task asserts a file state that does not
+    match reality, and this programme's expensive failures have all been silent
+    ones -- 7% English spam admitted through a homograph, a config matcher that
+    returned a false zero for every language, five quality instruments that
+    looked fine and selected nothing. A wrong screening call does not announce
+    itself; it shows up two months later as an inverted result.
+    Encoded per-task as the `delegate` field in tasks.yaml.
+
+- id: D10
+  question: "What is the Indonesian midtrain/IFT pool actually FOR, given that G0 showed it cannot move MCQA accuracy?"
+  status: recommended
+  decided_on: 2026-09-02
+  recommendation: >
+    Two uses, both real, neither of them "raise quiz accuracy": (a) the
+    format and instruction-following substrate that target-language task data
+    will later sit on, and (b) the Indonesian side of any translation,
+    alternate-parallel or code-mix recipe on axis A. Stop gathering when a named
+    task type is missing, not when the row count looks small.
+  because: >
+    G0 settled the negative case across four configurations: Indonesian task
+    data teaches the answer SLOT and supplies no knowledge (F9), and
+    format-only training destroys held-out language modelling (F10). More
+    Indonesian data changes neither, because the missing ingredient is
+    TARGET-language task data, which is blocked on D4.
+    The pool audit then showed the constraint is provenance, not volume:
+    after dedup, machine-translated SQuAD was 43.6% and Indonesian-native
+    content only ~10.5% (F18). Adding rows of the same kind would have made the
+    imbalance worse while feeling like progress.
+    S2.7 acted on this rather than gathering: SQuAD capped to 15%, native share
+    raised to 15.8%, 206,629 rows in dataset/midtraining/id_midtrain_balanced.
+  stopping_rule: >
+    Gather more ONLY against a named gap in task type -- and note that the
+    pool's own `task_type` field cannot identify one, since every row is
+    labelled "chat" (F18). So the gap analysis has to come from the source list.
+    Currently unrepresented: summarisation, table/structured reasoning, and
+    multi-turn instruction following beyond OASST's 8,274 rows. Everything else
+    is covered by at least one source.
+  note: >
+    Do NOT re-test the accuracy gate on this pool alone. Retest only after both
+    (a) a target-language task set exists and (b) S1.1 has settled whether
+    mixing changes label collapse. Testing earlier just re-derives F9.
+
+- id: D7
+  question: "Makassarese or Buginese for the South Sulawesi slot?"
+  status: decided
+  decided_on: 2026-09-02
+  recommendation: "Buginese as the target language; Makassarese as its neighbour."
+  because: >
+    NusaX is the decider: it covers ace/ban/min/bug and not mak, so Buginese
+    gives the distance-gradient table one comparable eval across four of five
+    languages. Makassarese would force a bespoke eval and break comparability.
+    Buginese also has the monolingual volume the `real x4` baseline cell needs
+    (23.2 MB vs ~6 MB) and free Goldfish baselines at three tiers.
+    Makassarese is stronger on translation (Google Translate covers it since the
+    54th stage, June 2024; NusaTranslation has 6,600 ind-mak pairs) which is
+    exactly what a neighbour/scaffold role can use.
+  reverses_if: "Translation becomes the priority option on axis A, in which case Makassarese is the better target."
+  note: "Worth stating in the paper either way: Buginese is the more honest low-resource setting precisely because no MT exists for it."
+  revisit: >
+    2026-09-02, after S2.2 measured the corpora instead of estimating them:
+    one of the two supporting arguments no longer holds. Buginese screened text
+    is 7.30 MB, not the 23.2 MB the sweep suggested -- 0.12x the Balinese corpus,
+    enough for Goldfish's 5 MB tier and little more. "Buginese has the
+    monolingual volume the target role needs" is now false as stated (F21).
+    The decision STANDS, because the deciding argument was never volume: NusaX
+    covers ace/ban/min/bug and not mak, so Buginese is what keeps the
+    distance-gradient table comparable across four of five languages. And the
+    alternative got worse, not better -- Makassarese screens to 1.58 MB.
+    What this does change is the CLAIM Buginese can carry. It is no longer a
+    full `real x4` baseline cell on equal footing with min and ace; it is the
+    smallest-corpus point on the gradient, which is arguably a more interesting
+    position but must be described that way rather than as a peer.
+
+- id: D12
+  question: >
+    Should Cirebonese synthetic generation proceed at all, given that no
+    available generator can write the language?
+  status: decided
+  recommendation: >
+    Yes. Generate with Qwen3-4B, tier the output by language score instead of
+    accepting or rejecting it, and let a training run choose the tier.
+  because: >
+    The programme's question is what synthetic generation does for a
+    low-resource language. Declining to generate for the hardest language
+    answers a different question, and the hardest language is where the
+    method's limit actually is -- which makes it the more informative case, not
+    the one to drop.
+    MY EARLIER RECOMMENDATION TO STOP WAS WRONG, and specifically it optimised
+    the wrong objective. I gated on "is this Cirebonese" using a threshold
+    calibrated against Javanese as a CONTAMINANT. But Javanese demonstrably
+    helps train Cirebonese models, and Cirebonese genuinely sits between
+    Javanese and Sundanese, so Javanese-leaning output is not automatically
+    waste. The objective is downstream training value, and F51 already
+    established that no instrument here predicts that.
+    The arithmetic I quoted was an artifact of the same error. At the audit gate
+    (FPR10) Qwen3-4B yields 2.5% at marker ratio 2.20; at FPR20 it yields 10.0%
+    at 1.35, which equals Tier B bulk quality; ungated it yields 97.3% at 0.61,
+    still 61x the Javanese baseline of 0.01. A 25M-token run therefore produces
+    ~2.5M tokens at Tier-B-equivalent quality, not the 625k I reported. An
+    auditing threshold is the wrong tool for corpus building.
+  blocks: >
+    Ship tiers, not a corpus: fpr5 / fpr10 / fpr20 / ungated, each labelled with
+    measured purity so nothing is mistaken for real Cirebonese. Which tier
+    trains best becomes a genuine research result -- how much filtering is
+    optimal for synthetic data in an extreme-scarcity language.
+
+- id: D13
+  question: >
+    Should Makassarese stay in the language-expansion programme?
+  status: decided
+  decided_on: 2026-09-29
+  recommendation: >
+    No. Remove mak from further research; keep every mak file on disk untouched.
+    The programme continues with min, ace and bug.
+  because: >
+    Decided by the user. mak_real_v5 is 73 documents / 0.2M chars (it already failed
+    Gate G1), it has no eval floor, its mined lexicon scores 0.414 precision against its
+    dictionary, and ~8% of its monolingual text is Indonesian by the S2.26 screen. Its only
+    substantial asset is 9,949 human parallel pairs.
+  note: >
+    Data kept: dataset/cpt/mak_real_v4_*, mak_real_v5_*, dataset/clean/mak/, the mak parallel
+    set and dictionary. Code paths that accept mak are left working so it can be resumed.
+  reverses_if: >
+    A substantial new source of Makassarese text turns up (e.g. the S2.5 paper sweep or
+    S2.6 textbooks).
+
+- id: D14
+  question: >
+    Should Indonesian-like text be removed from the expansion corpora (S2.26)?
+  status: decided
+  decided_on: 2026-09-29
+  recommendation: >
+    ace: yes, drop it (ace_real_v6). min: yes, drop it (min_real_v6, via S2.28, user decision
+    2026-09-29 later the same day). bug: no, leave as is for now.
+  because: >
+    Decided by the user. ace's 9.5% is plain Indonesian web text. bug's 4.5% is code-mixing
+    inside its largest source and was judged not significant enough to act on yet.

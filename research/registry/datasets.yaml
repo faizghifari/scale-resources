@@ -1,0 +1,209 @@
+# What the datasets on disk are FOR. Row counts and byte sizes are NOT here --
+# scan.py reads those from disk, so they cannot go stale. This file carries only
+# the judgement: role, language, and whether a dataset is safe to use.
+#
+# Classification is rule-based so a new dataset appears on the board the moment
+# it is written, without anyone editing this file. Add an override only when a
+# rule gets it wrong, or when there is something a user must know before use.
+
+meta:
+  updated: 2026-09-02
+
+languages:
+  ban: {name: Balinese,     subgroup: "Bali-Sasak-Sumbawa", cell: full,       neighbour: jav}
+  cbn: {name: Cirebonese,   subgroup: "Javanese",           cell: full,       neighbour: jav}
+  min: {name: Minangkabau,  subgroup: "Malayic",            cell: full,       neighbour: ind}
+  ace: {name: Acehnese,     subgroup: "Chamic",             cell: full,       neighbour: none}
+  bug: {name: Buginese,     subgroup: "South Sulawesi",     cell: case-study, neighbour: mak}
+  mak: {name: Makassarese,  subgroup: "South Sulawesi",     cell: neighbour,  neighbour: bug}
+  jav: {name: Javanese,     subgroup: "Javanese",           cell: neighbour}
+  ind: {name: Indonesian,   subgroup: "Malayic",            cell: neighbour}
+  sun: {name: Sundanese,    subgroup: "Sundanese",          cell: neighbour}
+  eng: {name: English,      subgroup: "-",                  cell: other}
+
+# Longest matching prefix wins.
+roles:
+  - {match: "dataset/raw/",                  role: raw,        stage: source}
+  - {match: "dataset/clean/",                role: pretrain,   stage: pretrain}
+  - {match: "dataset/cpt/",                  role: pretrain,   stage: pretrain}
+  - {match: "dataset/eval/",                 role: eval,       stage: eval}
+  - {match: "dataset/arms/",                 role: synthetic,  stage: pretrain}
+  - {match: "dataset/parallel/",             role: parallel,   stage: midtrain}
+  - {match: "dataset/midtraining/",          role: midtrain,   stage: midtrain}
+  - {match: "dataset/ift/",                  role: ift,        stage: sft}
+  - {match: "dataset/annotation/",           role: annotation, stage: eval}
+  - {match: "synthetic_data/seeds",          role: seeds,      stage: generation}
+  - {match: "synthetic_data/raw",            role: generation, stage: generation}
+  - {match: "autoresearch/experiments/results", role: results, stage: analysis}
+
+# Substring -> language, checked against the path in this order (first match wins).
+language_tokens:
+  - {token: "/min/",    lang: min}
+  - {token: "/ace/",    lang: ace}
+  - {token: "/bug/",    lang: bug}
+  - {token: "/mak/",    lang: mak}
+  - {token: "cbn_jav",  lang: cbn}
+  - {token: "jv_cbn",   lang: cbn}
+  - {token: "su_cbn",   lang: cbn}
+  - {token: "id_cbn",   lang: cbn}
+  - {token: "cirebon",  lang: cbn}
+  - {token: "cbn",      lang: cbn}
+  - {token: "balinese", lang: ban}
+  - {token: "bali",     lang: ban}
+  - {token: "ban",      lang: ban}
+  - {token: "javanese", lang: jav}
+  - {token: "jav",      lang: jav}
+  - {token: "sun_",     lang: sun}
+  - {token: "/ind",     lang: ind}
+  - {token: "id_",      lang: ind}
+  - {token: "indonesia", lang: ind}
+
+# Only what a rule cannot infer. `warn` shows as a red banner on the board.
+overrides:
+
+  dataset/ift/ban_ift_6k:
+    status: quarantined
+    warn: >
+      NOT instruction data. 96.1% is Balinese Wikipedia with Pustaka/Pranala
+      jaba boilerplate in a Qwen chat template with a reverse-generated
+      instruction; exactly one row is MCQA-shaped and some instructions do not
+      match their answer. See F15. Do not use for SFT.
+
+  dataset/midtraining/midtraining_unified_full/indolem_IndoMMLU.EMPTY.bak:
+    status: superseded
+    warn: "The 100%-empty shard, kept only as evidence for F-P1.3. Never load it."
+
+  dataset/midtraining/midtraining_unified_full/indolem_IndoMMLU:
+    status: active
+    note: "Repaired 2026-09-01: 14,981 items, 0 skipped. The only Indonesian-native MCQA source; Global-MMLU is translated US MMLU."
+
+  dataset/midtraining/midtraining_unified_full/local_squad_files:
+    status: quarantined
+    warn: >
+      Byte-identical duplicate of SEACrowd_squad_id -- same 136,021 rows, same
+      ids, same source string, same output hash (f418aeb21311). Verified
+      2026-09-02. Drop one copy.
+
+  dataset/midtraining/midtraining_unified_full/SEACrowd_squad_id:
+    status: active
+    note: >
+      Machine-translated SQuAD v2.0, not Indonesian-native. 136,021 rows. With
+      its duplicate it is 60.8% of the whole Indonesian midtrain pool; even
+      deduplicated it is 43.6%. Re-weight before using, or midtraining is
+      mostly translated English reading comprehension.
+
+  dataset/midtraining/midtraining_unified_full/combined_subset:
+    status: active
+    warn: >
+      This is the UNION of the sibling shards, not an independent sample -- its
+      447,677 rows are the exact sum of the 14 shards, INCLUDING both copies of
+      SQuAD-id. Effective unique rows are 311,656. Never load combined_subset
+      alongside the shards, and never quote 447,677 as a corpus size.
+
+  dataset/midtraining/id_midtrain_balanced:
+    status: active
+    note: >
+      The usable Indonesian midtrain pool (S2.7). 206,629 rows: duplicate SQuAD
+      shard dropped, `combined_subset` excluded as a union, and SQuAD-id capped
+      from 43.6% to 15.0% of the pool. Provenance mix 62.2% synthetic/other,
+      21.9% translated, 15.8% Indonesian-native.
+      Read `prompt`, `input_context` and `output`. NEVER `instruction` -- it is
+      empty in 100% of rows in every upstream shard (F30). The cap is a policy
+      choice, not a measurement; change it with --squad-cap and rebuild.
+
+  dataset/midtraining/mcqa_fmt_bali:
+    status: active
+    note: "Byte-identical to eval_mcqa.build_prompt, asserted at build time. Gold labels balanced to 22.83% vs the eval set's 29.30% majority floor. Questions are INDONESIAN wrapped in the Balinese prompt frame -- it tests format transfer, not knowledge."
+  dataset/midtraining/mcqa_fmt_cirebon:
+    status: active
+    note: "As mcqa_fmt_bali, Cirebonese frame."
+
+  dataset/cpt/ban_clean_v6_train:
+    status: active
+    note: "The Balinese reference corpus. 140.7 MB of Hub upper bound yielded 13.0M clean tokens -- the calibration point for every other language's supply estimate."
+  dataset/cpt/cbn_clean_v3_train:
+    status: active
+    note: "The entire Cirebonese corpus is the user's own collection; cbn has zero Hub presence (F13). Treat as a contribution, and back it up."
+
+  dataset/eval/ban/nusax_ood_clean:
+    status: active
+    note: "Verified-unseen OOD set. OOD perplexity here is one of only two surviving outcome measures."
+  dataset/eval/cbn/ood_clean:
+    status: active
+    warn: "Moved by the 2026-09 refactor from dataset/eval/cbn_ood_clean. phase55 and phase58 still read the old path and will fail."
+
+  dataset/cpt/id_valid_hq_5000:
+    status: active
+    note: "The Indonesian screen corpus for s_disc. Changing it invalidates the cached weights in autoresearch/exp/cache/s_disc_weights/."
+
+  dataset/cpt/ace_real_v3_train:
+    status: superseded
+    warn: "16.8% of chars are NOT Acehnese by vocabulary rate, and 6.06% is romanised Korean specifically (F89, F100). Superseded by ace_real_v5. Do not train on this."
+  dataset/cpt/ace_real_v3_val:
+    status: superseded
+    warn: "Same contamination as ace_real_v3_train (F89). Use ace_real_v4_val."
+  dataset/cpt/ace_real_v4_train:
+    status: superseded
+    warn: "Still 1.59% romanised Korean: the vocabulary screen structurally cannot separate it, and the 0.7% off-language figure recorded here earlier was that screen grading its own homework (F100). Superseded by ace_real_v5_train at 0.14%."
+  dataset/cpt/ace_real_v5_train:
+    status: superseded
+    note: "S2.18 + the S2.25 marker screen. 23.4 MB, 143,204 docs; Korean 1.59% -> 0.14% (independently verified), plus 0.09% German and 0.08% Dutch web listings removed. Christian 3%, Islamic at its 10% cap. Per-chunk labels in dataset/clean/ace/real_v4/annotated_v5."
+    warn: "Separately, 9.49% of chars are Indonesian rather than Acehnese (F103), with 28.1% unscorable -- a measurement, not yet screened."
+  dataset/cpt/min_real_v5_train:
+    status: superseded
+    note: "S2.18 + S2.25. 128.7 MB, 285,629 docs; only 0.01% removed as off-language -- min was already clean of foreign text."
+    warn: "3.42% of chars are Indonesian rather than Minangkabau (F103). Its dictionary is 34% identity pairs (F101), so never use min dictionary membership as evidence of language identity -- use the weighted score."
+  dataset/cpt/bug_real_v5_train:
+    status: superseded
+    note: "S2.18 + S2.25. 54.9 MB, 138,234 docs; 0.01% removed as off-language."
+    warn: "4.54% of chars are Indonesian-like, but this is CODE-MIXING inside prosa-text/nusa-translation (Buginese content words in Indonesian frames), not foreign text (F103). Same property makes bug's own human references half-Indonesian (F98)."
+  dataset/cpt/mak_real_v5_train:
+    status: parked
+    note: "S2.18 + S2.25. Unchanged from v4 at 0.20 MB / 73 docs -- no off-language text the marker screens can identify."
+    warn: "Not a usable pretraining corpus (F97). 5.5% off-language by vocabulary rate (Kunama, spam) and its label classifier fails its own audit, so the prefilter-skipped mass is uncapped."
+  dataset/cpt/ban_hq_200k:
+    status: active
+    warn: "3.5% of chars are off-language: Nahuatl plus unsegmented Kawi/Old-Javanese manuscript transliteration (F94). ban_clean_v6_train is clean at 0.1%."
+  dataset/cpt/cbn_expanded_v4_train:
+    status: active
+    warn: "74% of chars are Javanese-leaning by marker test, 20% Cirebonese (F95); cbn_clean_v3_train is 84%/11%. Agrees with the human annotation that Arm C cbn was ~0% Cirebonese. Provisional -- Cirebonese is written in a Javanese-like register."
+  dataset/clean/mak:
+    status: active
+    warn: "5.5% of chars are off-language -- Kunama (an Eritrean language) and name-list spam (F94). Screen before use; mak has had no real_v4 treatment."
+  dataset/midtraining/lowres_aya_mt_unchecked/ace:
+    status: superseded
+    warn: "Raw NLLB-translated task data, kept as the unfiltered original. Use lowres_aya_mt_v1 (F92); ace there is still only ~39% judged-good and mostly mixed Acehnese-Indonesian."
+  dataset/midtraining/lowres_task_v1/min:
+    status: superseded
+    warn: "91% of this pool is bot-generated Wikipedia stubs behind templated prompts, one asteroid stub 102,822 times (F96). Use lowres_task_v2."
+  dataset/parallel/combined/ace_v2:
+    status: superseded
+    warn: "Bible-only mined tier, built with the unshuffled-CV bug (F90). Use ace_v3, which also keeps 3,198 non-Bible mined pairs."
+  dataset/parallel/combined/ace_v1:
+    status: active
+    warn: "Raw join. The mined tier is ~18% usable and the human_unverified tier is misaligned book text (F90, F91). Train on ace_v3; use v1 only to rebuild."
+  dataset/midtraining/lowres_aya_mt_unchecked/min:
+    status: superseded
+    warn: "Raw NLLB-translated task data, kept as the unfiltered original. Use lowres_aya_mt_v1/min (F92, est 70% judged-good)."
+  dataset/midtraining/lowres_aya_mt_v1/ace:
+    status: active
+    warn: "Est. 39% judged-good and 68% mixed Acehnese-Indonesian rather than Acehnese (F92). Usable as cross-lingual instruction data, not as a source of clean Acehnese."
+  dataset/cpt/mak_real_v4_train:
+    status: active
+    warn: "0.20 MB / 73 documents -- what survives capping a corpus that is 72% Christian and 16% Islamic (F97). Too small for a from-scratch baseline; mak's usable resources are its parallel pairs, dictionary and task pool."
+  dataset/cpt/ace_real_v6_train:
+    status: superseded
+    note: "ace_real_v5 minus Indonesian (D14, screen_neighbour drop). 20.8M chars, 137,603 docs (-9.61% chars); val 2,249 docs. Threshold -0.6, detection 99.9% of known Indonesian, flags 1.68% of gold ace. Mostly removed from MADLAD-400 (22% of its chars), HPLT2 (13%), fish-food (11.5%), GlotCC (11%)."
+    warn: "Near the threshold some Indonesian survives (colloquial Jakarta-register lines score as mixed); unscorable short passages are kept by design."
+  dataset/cpt/min_real_v6_train:
+    status: active
+    note: "S2.28 on min_real_v5: 114.2M chars, 229,370 docs (-9.87%). Removed Wikipedia bot stubs recirculated through crawls (species + asteroid templates, 6.30%), Indonesian via S2.26 (3.21%), English/French/German/Dutch + commerce spam (0.29%), foreign-script (0.04%), homoglyph spam (0.03%). Gold flagged: 10/645, all the untranslated-Indonesian FLORES+ items of F102."
+    warn: "Census-town and bilateral-relations bot stubs were NOT removed (real geography, not requested)."
+  dataset/cpt/ace_real_v7_train:
+    status: active
+    note: "S2.28 on ace_real_v6: 19.2M chars, 120,086 docs (-7.98%). European + commerce keyword spam 7.80% (French furniture 'meuble tv ...' lists, Peugeot/porn/music-download spam), homoglyph Russian 0.14%. Gold flagged 0/653."
+    warn: "<=0.64% short meuble-spam lines remain; 'meuble'/'meubloe' are genuine Acehnese so they cannot be screened on alone. Tokens meubelenpollier/concessionnaire survive in tokenizers_v8."
+  dataset/cpt/bug_real_v6_train:
+    status: active
+    note: "S2.28 on bug_real_v5: 53.8M chars, 138,174 docs (-0.11%): homoglyph spam, European spam, foreign-script. Gold flagged 0/2173. Indonesian code-mixing kept (D14)."
+

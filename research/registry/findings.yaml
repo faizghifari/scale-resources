@@ -1,0 +1,3124 @@
+# Durable findings, with their status and the file that proves them.
+#
+# status: established | provisional | retracted | open
+#   established = replicated (>=3 seeds) or a direct measurement not in dispute
+#   provisional = one measurement, one seed, or one configuration
+#   retracted   = was stated, then falsified. Kept ON PURPOSE so it is not
+#                 re-derived and re-published by accident.
+#
+# The rule that generated most of this file: a claim survives only as far as
+# its eval ruler. Three headline conclusions inverted when the ruler changed
+# from in-distribution to out-of-distribution perplexity.
+
+meta:
+  updated: 2026-09-14
+
+findings:
+
+- id: F1
+  status: established
+  claim: "Real neighbour-language data is worth ~42x more per token than additional synthetic data."
+  where: autoresearch/experiments/FINDINGS.md
+  detail: >
+    Measured once, on Cirebonese, with plain concatenation as the mechanism.
+    The number is solid; its generality across typological distance (S4) and
+    its dependence on the injection mechanism (S3) are both unmeasured.
+
+- id: F2
+  status: established
+  claim: "Mixtures win out-of-distribution, and the gap widens with model size."
+  where: autoresearch/experiments/FINDINGS.md
+  detail: >
+    real x4 + synthetic beats real x4 on OOD perplexity, and synthetic data is
+    what allows a bigger model to help at all. Three seeds.
+
+- id: F3
+  status: retracted
+  claim: "RETRACTED -- 'synthetic data hurts' and the two conclusions that came with it."
+  where: autoresearch/experiments/FINDINGS.md
+  detail: >
+    Three headline conclusions inverted when the eval ruler changed from
+    in-distribution to out-of-distribution perplexity. Arm A in particular
+    loses in-distribution (d=6.6) but WINS out-of-distribution (d=1.1). Any
+    in-distribution perplexity comparison in this programme is an artifact.
+
+- id: F4
+  status: established
+  claim: "Five quality instruments have been tested and five have failed the matched-training-run test."
+  where: autoresearch/experiments/FINDINGS.md
+  detail: >
+    No instrument has been shown to select synthetic data that trains better
+    models. This is why no new filter or quality score may serve as a gate --
+    adding a sixth unvalidated instrument would repeat the programme's most
+    expensive mistake.
+
+- id: F5
+  status: established
+  claim: "s_lexicon is INVERTED on Cirebonese and cannot be fixed by cleaning entries."
+  where: autoresearch/experiments/results/phase60_discriminative_lexicon.json
+  detail: >
+    It rates real Javanese 0.4527 above real Cirebonese 0.4015. Purification
+    removed 135 contaminated entries and moved the margin only -0.0512 ->
+    -0.0297, because Cirebonese and Javanese legitimately SHARE 3,468 attested
+    entries against 2,058 target-only ones. A coverage score lets Javanese win
+    on the shared majority regardless of entry hygiene.
+
+- id: F6
+  status: established
+  claim: "s_disc fixes language discrimination -- and only language."
+  where: autoresearch/exp/s_disc.py
+  detail: >
+    Signed log-odds with a third-language screen: cbn vs jav +1.2877, ban vs id
+    +5.5014. The third language is load-bearing, not a refinement: without the
+    Indonesian screen the Cirebonese scorer rates real Indonesian +2.7865
+    against real Cirebonese +3.0394, i.e. nearly an Indonesian-ness detector.
+    Quality AUC is 0.5015 -- chance. It must never be sold as a sixth quality
+    instrument. It does remove s_lexicon's active anti-correlation (AUC 0.4147).
+
+- id: F7
+  status: established
+  claim: "The Balinese SAE corpus took ~7% English contamination through one homograph."
+  where: memory/gap-corpus-english-contamination.md
+  detail: >
+    English jewellery spam entered via the word `ring`, manufacturing fake gap
+    latents. Assume per-segment screening is required for every new language,
+    not document-level LID.
+
+- id: F8
+  status: established
+  claim: "Generation targets and training budgets are counted in different tokenizers."
+  where: memory/token-budget-tokenizer-mismatch.md
+  detail: >
+    Ratio 0.641 for gpt-oss -> ban_16k, so "100M generated" is 62.6M trained.
+    The ratio is a gpt-oss measurement and is wrong for every other generator;
+    it must be re-measured for whichever generator D4 selects.
+
+- id: F9
+  status: established
+  claim: "Midtraining teaches the MCQA answer slot but supplies no knowledge."
+  where: autoresearch/experiments/results/G0_midtrain_format_gate.json
+  detail: >
+    Top-label share 57.5% -> 36.7%, all five labels used, distribution roughly
+    tracking the key. But no accuracy CI across four configurations reaches the
+    0.2930 majority floor. Expected: format was taught with INDONESIAN questions
+    and evaluated on Balinese content. The quiz benchmarks stay retired as
+    checkpoint-ranking instruments; OOD perplexity and blind fluency remain the
+    only outcome measures.
+
+- id: F10
+  status: established
+  claim: "Format teaching alone destroys language modelling; mixing target text fixes it."
+  where: autoresearch/experiments/results/G0_midtrain_format_gate.json
+  detail: >
+    Format-only pushed held-out Balinese eval loss 4.175 -> 7.318 over 8 epochs,
+    degrading monotonically at every epoch boundary (5.030 / 5.572 / 6.118 /
+    6.564 / 6.879 / 7.125 / 7.273 / 7.318). The mixture run came back to 3.975,
+    BELOW the baseline. Any production midtrain must mix target-language text
+    with the task-format data.
+    NOTE: this run is 1,408 optimizer steps, not the "176 steps" earlier
+    write-ups record -- 176 is steps per epoch.
+
+- id: F11
+  status: established
+  claim: "RESOLVED as a genuine TRADE-OFF: mixing target text fixes language modelling and worsens label collapse, at matched hyperparameters."
+  where: models/G0-ban-midtrain-mix-matched/
+  detail: >
+    S1.1 re-ran the mixture at the strong arm's exact settings -- 8 epochs,
+    lr 2e-4, accum 2, bs 16 -- so the ONLY difference from format-only is
+    whether Balinese text is mixed in. Completed 2026-09-02, 4,288 steps.
+
+        arm                 eval loss best/final   acc     labels  top share   TVD
+        baseline (none)          4.175 / 4.175    0.2102     5       0.575    0.427
+        format only              5.030 / 7.318    0.2335     5       0.367    0.225
+        mixture (matched)        2.163 / 2.394    0.2420     3       0.877    0.616
+
+    The two objectives pull in OPPOSITE directions, and now that lr, batch,
+    epochs and format exposure are all matched, that is attributable to the
+    mixture itself rather than to the four-way confound that made the original
+    comparison unreadable.
+      * Language modelling: the mixture reaches 2.163, roughly HALF the 4.175
+        baseline and a third of format-only's 7.318. Far better than expected --
+        the earlier mixture run only got back to 3.975.
+      * Label collapse: the mixture is much worse. Top-label share 0.877 against
+        format-only's 0.367, TVD 0.616 against 0.225, and it uses only 3 of 5
+        labels where format-only uses all five.
+    Accuracy is unchanged in substance: 0.242 against a 0.2930 majority floor,
+    so the gate still FAILS and F9 stands.
+    CONSEQUENCE FOR ANY PRODUCTION MIDTRAIN: this recipe cannot deliver both.
+    F10's instruction to "mix target text" is correct for language modelling and
+    actively harmful for the answer distribution. A recipe that wants both needs
+    something this experiment does not contain -- most plausibly target-language
+    task data (F9), a curriculum that separates the two objectives in time, or a
+    much smaller mixture ratio than the ~50/50 used here.
+
+- id: F12
+  status: established
+  claim: "The legacy Cirebonese pass gate rewards a generator for writing good Javanese."
+  where: autoresearch/experiments/results/phase62_generator_bakeoff.json
+  detail: >
+    GlotLID has no cbn label, so Javanese labels are accepted as Cirebonese.
+    SEA-LION E2B passes 99.2% with LID labels jav_latn 92/120 + sun_latn 27/120
+    and an s_lexicon mean of 0.4650 -- ABOVE real Javanese's 0.4527 -- while
+    only 2.5% of its output reaches the real-Cirebonese s_disc anchor. An
+    independent confirmation of F5 at the generator-selection step.
+
+- id: F13
+  status: established
+  claim: "Cirebonese has zero presence on the Hugging Face Hub."
+  where: autoresearch/experiments/results/phase61_resource_sweep.json
+  detail: >
+    0.0 MB across all 19 swept sources. The entire cbn corpus is the user's own
+    collection. State that as a contribution in any write-up.
+
+- id: F21
+  status: established
+  claim: "Gate G1 after screening: min clears, ace is viable, bug is marginal, mak fails."
+  where: autoresearch/experiments/results/S2_2_screen_report.json
+  detail: >
+    Raw pull (S2.1) then dedup + per-segment screening (S2.2), 2026-09-02,
+    against ban_clean_v6_train at 58.7 MB / 13.0M clean tokens:
+
+        lang    raw MB   clean MB   kept    vs ban   verdict
+        min     437.35     68.72   15.7%     1.17x   CLEARS
+        ace     166.99     33.72   20.2%     0.57x   VIABLE
+        bug      37.88      7.30   19.3%     0.12x   MARGINAL
+        mak       2.00      1.58   79.0%     0.03x   FAILS
+
+    Screening removes 80-85% of the raw pull, so the raw multiples (7.45x,
+    2.84x) were never the supply. The sweep's byte counts, then the raw pull,
+    then this: each stage cut the estimate, and only the last one is a corpus.
+
+    THE CONSEQUENCE FOR D7: Buginese at 7.30 MB is roughly one eighth of the
+    Balinese corpus and clears only Goldfish's smallest (5 MB) tier. The
+    `real x4` baseline cell that made it the preferred South Sulawesi target is
+    much weaker than the 23.2 MB sweep figure implied. This does not
+    automatically flip the decision -- NusaX coverage was the deciding argument,
+    not volume, and Makassarese at 1.58 MB is far worse -- but "Buginese has the
+    monolingual volume the target role needs" is no longer true as stated.
+    See D7.
+
+- id: F24
+  status: established
+  claim: "Buginese and Acehnese Wikipedia are almost entirely template stubs or non-target languages."
+  where: autoresearch/experiments/results/S2_2_screen_report.json
+  detail: >
+    Survival through dedup + screening: bug wikimedia 93 of 15,879 docs (1.2%),
+    ace wikimedia 554 of 13,003 (3.2%), min wikimedia 396 of 227,143 (0.6%).
+    Most of the loss is DEDUP, not language rejection -- min Wikipedia lost
+    185,492 to near-duplicates against content already present via Glot500 and
+    fish-food, which are themselves built from Wikipedia. Read the per-source
+    drop reasons before concluding a source is dirty; the headline keep-rate
+    conflates "already have it" with "wrong language".
+    Where language rejection does dominate, the labels are informative:
+    Acehnese rejects bew_Latn (Betawi) 18,590, lim_Latn (Limburgish) 15,908 and
+    fra_Latn (French) 11,004 -- European text inside an "Acehnese" web corpus,
+    the same class of contamination as F7. Minangkabau rejects ind_Latn 31,942,
+    and 2,785 segments labelled min_Latn were still rejected for failing the
+    margin against Indonesian -- the structural overlap behaving exactly as
+    predicted.
+
+- id: F25
+  status: provisional
+  claim: "The near-dedup threshold is effectively ~0.5 Jaccard, not the nominal 0.7."
+  where: src/scaleres/dataprep/screen_language_corpus.py
+  detail: >
+    The MinHash uses 64 signatures derived by XOR-salting one hash function
+    rather than 64 independent permutations, so the bands are correlated.
+    Measured on 3,311 Minangkabau Wikipedia docs: of 60 sampled flagged pairs,
+    median true Jaccard 0.733, p25 0.500, and only 2/60 below 0.3 -- so genuine
+    false positives are ~3%, but a quarter of removals are documents that are
+    merely SIMILAR rather than duplicate.
+    Defensible for these corpora, because Minangkabau Wikipedia is dominated by
+    bot-generated template stubs that differ only in a place name and should
+    collapse. It would NOT be defensible on prose, so state the effective
+    threshold rather than the nominal one, and replace the hash with real
+    permutations before this screener is used on a corpus that is not
+    stub-heavy.
+
+- id: F14
+  status: provisional
+  claim: "Makassarese fails Gate G1 on both sides."
+  where: autoresearch/experiments/results/phase61_resource_sweep.json
+  detail: >
+    ~6 MB total supply (0.04x Balinese), and its intended neighbour Buginese is
+    itself only 23.2 MB, so the 42x neighbour lever barely exists. Independently
+    corroborated by Komodo, which covers ban/ace/min/bug/jv/su/bjn but NOT mak.
+    Provisional until S2.3 closes DCAD-2000, CulturaX and FLORES+.
+
+- id: F18
+  status: established
+  claim: "The Indonesian midtrain pool is 61% machine-translated SQuAD, and half of that is a duplicate."
+  where: dataset/midtraining/midtraining_unified_full/
+  detail: >
+    SEACrowd_squad_id and local_squad_files are byte-identical -- same 136,021
+    rows, same ids, same output fingerprint. combined_subset is the EXACT sum of
+    all 14 shards (447,677) and therefore contains SQuAD-id twice; 30.4% of the
+    pool is duplicated. Unique rows: 311,656. Full audit in
+    results/S2_7_midtrain_audit.json, 2026-09-02.
+
+    Composition after dropping the duplicate:
+        SEACrowd_squad_id (MT SQuAD v2)        136,021   43.6%
+        evol-instruct-indonesian                59,022   18.9%
+        Deddy_Indonesia-dataset-2023            55,944   18.0%
+        indolem_IndoMMLU                        14,981    4.8%
+        CohereLabs_Global-MMLU (translated)     14,327    4.6%
+        afaji_indonli                           10,330    3.3%
+        OASST_Top1_Indonesian                    8,274    2.7%
+        the other 6 shards combined             12,757    4.1%
+
+    The real gap is not volume, it is provenance and task diversity:
+    Indonesian-NATIVE content (IndoMMLU + IndoNLI + IndoQA + FacQA + BLEnD) is
+    only ~10.5% of the pool; everything else is translated or synthetic. And
+    `task_type` is useless as a taxonomy -- every sampled row of the union shard
+    is labelled "chat" -- so a task-type gap analysis has to be done from the
+    source list, not the metadata.
+
+- id: F22
+  status: established
+  claim: "The S2.2 screen is the first instrument here validated on gold data BEFORE being used."
+  where: autoresearch/experiments/results/S2_2_screen_report.json
+  detail: >
+    The screen admits a segment only when p(target) - max p(confusable) >= margin,
+    the same discriminative move that fixed s_lexicon (F5/F6): an absolute
+    threshold lets a majority-shared neighbour win, a contrast does not.
+    Validated against NusaX-senti gold sentences -- human-written and
+    language-verified -- before any corpus was admitted:
+
+        lang  margin  gold admitted   main confusion
+        min    0.25   459/475 96.6%   ind_Latn 6
+        ace    0.15   466/477 97.7%   ind_Latn 3
+        bug    0.15   462/489 94.5%   mak_Latn 11
+
+    This bounds the FALSE-REJECTION rate, which is the number that decides
+    whether a low keep-rate means dirty data or a broken filter. It bounds it
+    optimistically: gold NusaX rows are single clean sentences, while web
+    segments are messier, so treat 95-98% as a ceiling on segment-level recall.
+    It says nothing about quality -- per F4, no instrument in this programme has
+    been shown to select data that trains better models, and this one must not
+    be presented as doing so. It is a LANGUAGE screen with a measured error rate.
+
+- id: F23
+  status: provisional
+  claim: "HPLT Buginese is mostly not Buginese -- 17.4% of it survives segment screening."
+  where: autoresearch/experiments/results/S2_2_screen_report.json
+  detail: >
+    HPLT2.0_cleaned bug_Latn: 2,023 docs / 19.31 MB in, 479 docs / 3.36 MB out.
+    The rejected segments are labelled mak_Latn (2,162), then kzf/ptu/mvp/lew --
+    Kaili, Bambam and other small Sulawesi languages. Because F22 shows the
+    screen admits 94.5% of gold Buginese, a 17.4% keep rate is a statement about
+    the data, not about the filter.
+    Provisional pending the full run and a native-speaker spot-check of a
+    rejected sample; Buginese and Makassarese are sister languages and this is
+    exactly the boundary where an automated call is least trustworthy.
+    Note this partially reinstates a concern about HPLT Buginese that was raised
+    and then RETRACTED on 2026-09-01 -- the retraction was correct on its own
+    terms (the evidence then was a metadata column misread as text, and a 20-row
+    audit found genuine Buginese), and this is different evidence for a weaker
+    claim: not that HPLT bug is contaminated with web junk, but that it is
+    heavily mixed with neighbouring Sulawesi languages.
+
+- id: F26
+  status: established
+  claim: "The generator bake-off's throughput ranking is INVERTED -- it counted reasoning tokens as output."
+  where: autoresearch/experiments/results/phase62_generations/
+  detail: >
+    Gemma-SEA-LION-v4.5-E2B is a thinking model. Confirmed on taco 2026-09-02:
+    with default settings it spends an entire 400-token budget on English
+    chain-of-thought and returns `content` EMPTY, all of it in
+    `reasoning_content`. Setting chat_template_kwargs {"enable_thinking": false}
+    returns real text.
+    The recorded generations show the same waste, and it is asymmetric:
+
+        candidate            mean chars  mean completion_tok  chars/token
+        Gemma-SEA-LION-E2B        419           745              0.56
+        Qwen3-4B-Instruct         355           133              2.67
+        (no-think reference on taco: 16,696 chars / 4,749 tok = 3.52)
+
+    So ~85% of SEA-LION's counted tokens never reached the output, while Qwen's
+    barely did. Correcting throughput to USABLE characters per second reverses
+    the result: SEA-LION 364.6 x 0.56 = ~204 ch/s against Qwen 225.3 x 2.67 =
+    ~602 ch/s -- Qwen produces roughly 3x more usable text per second.
+    A second correction follows: "Qwen3-4B writes short (133 tok/doc against
+    745)" is wrong and I reported it to the user. The two write nearly the same
+    LENGTH -- 355 chars against 419. SEA-LION was padding, not writing more.
+    S1.2 must be re-run with thinking disabled before any generator is chosen on
+    speed. This does not touch the s_disc language results, which are computed
+    from `text` and are unaffected.
+
+- id: F27
+  status: established
+  claim: "One 2080 Ti matches the 4060 Ti for generation, so the taco split is ~4x, not a downgrade."
+  where: research/registry/decisions.yaml D8
+  detail: >
+    Measured 2026-09-02, Gemma-SEA-LION-E2B-Q8, 16 concurrent requests,
+    -c 32768 --parallel 8, one GPU: 370.4 tok/s with thinking disabled against
+    the 4060 Ti's recorded 364.6. Four data-parallel instances should give
+    ~1,480 tok/s AND free the 4060 Ti entirely for training.
+    Two operational notes. llama.cpp's auto-fit crashes when splitting this
+    model across 4 GPUs -- GGML_ASSERT(n_inputs < GGML_SCHED_MAX_SPLIT_INPUTS)
+    in ggml_backend_sched_split_graph. Do not tensor-split: the model is 4.97 GB
+    and fits one 10.6 GB card, and for many independent generation requests data
+    parallelism is faster anyway. Use `-fit off` and one instance per GPU.
+    Only ports 10080-10081 are published on the container, so reaching four
+    instances from outside needs either more published ports or an ssh tunnel to
+    the container IP.
+
+- id: F28
+  status: established
+  claim: "Re-run without thinking: Qwen3-4B and SEA-LION are close, not 3x apart -- and neither is a clear winner."
+  where: autoresearch/experiments/results/phase62_generator_bakeoff.json
+  detail: >
+    Both candidates re-measured 2026-09-02 on taco, same server, same
+    concurrency 8, n=120, thinking disabled:
+
+        candidate                usable ch/s   ch/tok  s_disc pass  s_disc median
+        Qwen3-4B-Instr-Q5KM          200.3      2.69      37.5%        +0.557
+        Gemma-SEA-LION-E2B-Q8        159.7      3.388     84.2%        +0.339
+
+    CORRECTION to my own earlier projection: I estimated Qwen at "~3x more
+    usable text per second" from the contaminated numbers. Measured directly it
+    is 1.25x. Same direction, much smaller magnitude -- the 3x figure came from
+    comparing SEA-LION's reasoning-inflated tok/s against Qwen's clean tok/s,
+    which is not a like-for-like ratio.
+    Disabling thinking also IMPROVED SEA-LION's language score (median +0.284 ->
+    +0.339, pass 80.0% -> 84.2%), so the reasoning was not buying quality either.
+    The two now trade off cleanly: SEA-LION passes far more often (84.2% vs
+    37.5%) but writes less Cirebonese-leaning text when it does (+0.339 vs
+    +0.557). Throughput does not separate them. Per F4 no quality instrument can
+    settle it, so D4 needs the blind fluency sample -- this is exactly the case
+    the plan reserved a native-speaker check for.
+
+- id: F29
+  status: established
+  claim: "S2.3 closed: CulturaX and FLORES+ are accessible and neither changes Gate G1; DCAD-2000 is still unmeasured."
+  where: autoresearch/experiments/results/phase61_resource_sweep.json
+  detail: >
+    Checked 2026-09-02 with an authenticated datasets-server call -- the earlier
+    401s were an unauthenticated request, not a gate.
+      * CulturaX has `min` only: 1,429 rows / 1.10 MB. No ace, bug or mak.
+        Too small to move any verdict.
+      * FLORES+ (openlanguagedata/flores_plus) has min_Latn, ace_Latn, bug_Latn
+        AND ban_Latn at 2,009 rows / ~0.23 MB each. It is an EVAL benchmark, not
+        pretraining data, so it does not affect G1 -- but it is a professionally
+        translated parallel set covering four of five languages, which makes it
+        directly useful to S2.4. Not mak.
+      * DCAD-2000 is `openbmb/DCAD-2000`, not `DCAD-2000/DCAD-2000`. It has
+        2,262 configs including min_Latn/ace_Latn/bug_Latn/mak_Latn, but the
+        size endpoint returns HTTP 500 for all of them, which is the same
+        server-side failure as the original "null sizes". Still unmeasured; it
+        would have to be pulled directly to be counted.
+    So the G1 verdicts in F21 are final except for whatever DCAD-2000 holds.
+
+- id: F30
+  status: established
+  claim: "Every prompt in the midtrain pool lives in `role_messages`; `instruction` is empty in 100% of rows."
+  where: autoresearch/experiments/results/S2_7_pool_build.json
+  detail: >
+    Checked across all 13 shards and 40,000 sampled rows: `instruction` is
+    blank everywhere, `output` is populated everywhere, and the actual question
+    sits in `role_messages`, a chat list of {role, content}. For the three
+    extractive-QA shards the passage additionally sits in `input.context`, a
+    struct that is Value('null') in every other shard.
+    This is a trap with the same shape as the empty IndoMMLU shard (P1.3): a
+    naive schema-alignment that drops the columns whose dtypes disagree produces
+    a pool with a correct row count and no prompts at all. My first build did
+    exactly that. `build_midtrain_pool.py` now flattens rather than drops, and
+    refuses to write unless prompt AND output coverage both exceed 95%.
+    Anyone reading this pool must use `prompt` / `input_context` / `output`,
+    never `instruction`.
+
+- id: F31
+  status: established
+  claim: "74% of FLORES+ for min/ace is already inside the training corpora -- using it undecontaminated would evaluate on training data."
+  where: autoresearch/experiments/results/S2_4_eval_floor.json
+  detail: >
+    Building the OOD eval floors, 10-gram decontamination against the screened
+    corpora removed:
+
+        lang  candidates  removed        kept   training docs scanned
+        min      2,507    1,862 (74.3%)   645        119,746
+        ace      2,504    1,851 (73.9%)   653         95,437
+        bug      2,506      333 (13.3%) 2,173         20,030
+
+    Verified by hand rather than assumed: the matches are EXACT whole-sentence
+    duplicates, not boilerplate n-gram collisions. FLORES+ sentences appear
+    verbatim in the corpora because Glot500, fish-food and HPLT redistribute
+    FLORES content. Buginese escapes lightly only because its corpus is small
+    (7.3 MB), so less of FLORES made it in.
+    Consequence: FLORES+ is still valuable as a cross-language comparable eval
+    -- every language gets the same 2,009 source sentences -- but ONLY after
+    decontamination. Any published low-resource result that uses FLORES+ against
+    a Glot500- or HPLT-derived training set without this check is measuring
+    memorisation. The existing Balinese set showed the same disease more mildly
+    (998 -> 523, 48%).
+    Note the asymmetry the kept counts create: bug's eval is 3x larger than
+    min's, so per-language confidence intervals are not comparable and must be
+    reported separately.
+
+- id: F32
+  status: established
+  claim: "Every canonical indonlp/ and SEACrowd/ dataset repo is script-based and therefore DEAD under datasets 4.x -- only the mteb/ and gentaiscool/ parquet mirrors load."
+  where: research/registry/tasks.yaml S2.5
+  detail: >
+    Verified against the live Hub 2026-09-02. `datasets` 4.4.1 refuses loading
+    scripts ("Dataset scripts are no longer supported"), which kills
+    indonlp/NusaX-senti, indonlp/nusatranslation_mt, indonlp/NusaX-MT and
+    SEACrowd/nusax_mt outright. What actually loads, with our five languages:
+
+        repo                                kind         min ace bug mak ban
+        mteb/NusaX-senti                    sentiment     y   y   y   -   y
+        mteb/NusaTranslationBitextMining    translation   y   -   -   y   -
+        gentaiscool/nusaparagraph_topic     topic         y   -   y   y   -
+        gentaiscool/nusaparagraph_emot      emotion       y   -   y   y   -
+
+    Two repos that are cited but do not exist under those names:
+    gentaiscool/nusatranslation_mt and gentaiscool/nusaparagraph_rhetoric.
+    Practical consequences. Any paper claiming "released on HuggingFace" for
+    this family needs its mirror resolved before the claim is usable -- which is
+    the same failure that made the S2.1 puller fall over on NusaX until it was
+    aliased. And Makassarese, which has no NusaX row, DOES appear in
+    NusaTranslation (ind-mak) and both nusaparagraph sets -- so its
+    neighbour-role data exists even though its target-role corpus does not
+    (F21), which is consistent with the D7 split.
+
+- id: F33
+  status: established
+  claim: "The NusaCrowd family is complete on GitHub as plain CSV -- including bilingual lexicons the Hub mirrors do not expose."
+  where: autoresearch/experiments/results/S2_5_nusa_github.json
+  detail: >
+    Pulled 2026-09-02 after the Hub route proved dead (F32). GitHub carries the
+    same data as CSV, and more of it:
+
+      * IndoNLP/nusax `datasets/lexicon/*.csv` -- BILINGUAL LEXICONS,
+        Indonesian <-> target: ace 1,014 / ban 1,063 / bug 1,020 / jav 940 /
+        min 654 entries. The programme previously had hand-built lexicons for
+        Balinese and Cirebonese ONLY, so this is the first lexicon coverage for
+        ace/bug/min -- directly Arm C scaffolding material, and the input
+        s_disc needs to be built for a new language.
+      * IndoNLP/nusa-writes `nusa_kalimat-mt` -- sentence-level parallel
+        (ind_text / tgt_text): min 9,449, mak 9,449, jav 9,449. No ace or bug.
+      * IndoNLP/nusa-writes `nusa_alinea-paragraph` -- human-written PARAGRAPHS:
+        min 8,608 (6.54 MB), mak 5,471 (4.01 MB), bug 1,000 (0.79 MB),
+        jav 10,188 (7.21 MB).
+
+    The Makassarese numbers are the notable ones. mak had 2.00 MB of raw
+    monolingual text and 1.58 MB after screening (F21); these paragraphs add
+    4.01 MB of human-written prose and 9,449 parallel pairs, roughly TRIPLING
+    its real-text token count (0.59M -> 1.83M). That does not make it a target
+    language, but it materially strengthens the neighbour/translation role D7
+    assigned it.
+    General lesson: for this dataset family, check the GitHub repo before
+    concluding a language is unserved. The Hub mirrors are a subset.
+
+- id: F34
+  status: established
+  claim: "MCQA translation works for Balinese at ~22% yield and does NOT work for Cirebonese with any local model."
+  where: autoresearch/experiments/results/translate_mcqa.json
+  detail: >
+    Pilot 2026-09-02, 60 items per cell, structure-preserving JSON translation
+    (the model never sees the gold label or emits option letters):
+
+        model                     lang   ok/60   s_disc median   at real anchor
+        Gemma-SEA-LION-E2B         ban    13      +1.864           15.4%
+        Qwen3-4B-Instruct          ban    46      -2.027            0.0%
+        Llama-SEA-LION-8B-R        cbn    57      +0.146            8.8%
+        Qwen3-4B-Instruct          cbn    47      +0.111            6.4%
+        Gemma-SEA-LION-E2B         cbn    22      -0.059            0.0%
+        (anchors: real ban +3.195, real cbn +1.212, real Indonesian -2.307)
+
+    BALINESE is viable but low-yield. SEA-LION E2B rejects 78% of items -- 32
+    untranslated, 12 with literal "None" options -- yet the survivors are
+    genuinely Balinese (+1.864, with 15.4% reaching the real-corpus anchor).
+    Qwen3-4B is the opposite failure: it accepts 46 of 60 and writes
+    INDONESIAN, its -2.027 median sitting essentially on the real-Indonesian
+    anchor of -2.307. High acceptance with a bad median is the more dangerous
+    of the two, because nothing in the pipeline flags it.
+    CIREBONESE does not work at all. The best cell is +0.146 against a real
+    anchor of +1.212, and no model puts a meaningful share at the anchor. This
+    is consistent with F17 -- Google Translate does not cover Cirebonese either
+    -- and with F12, the models drift to Javanese or Sundanese instead.
+    CONSEQUENCE: target-language task data, which G0 named as the missing
+    ingredient (F9), is obtainable for Balinese and currently NOT obtainable for
+    Cirebonese by translation. For Balinese the cheaper route is Google
+    Translate, which does cover it, rather than 19 GPU-hours on the fleet at
+    22% yield.
+
+- id: F35
+  status: established
+  claim: "s_disc for Cirebonese does not screen Sundanese, so Sundanese output scores as excellent Cirebonese."
+  where: autoresearch/exp/s_disc.py
+  detail: >
+    Found while inspecting the translation pilot. The highest-scoring item in
+    the Cirebonese run (s_disc +2.675, more than double the real-corpus anchor
+    of +1.212) reads "Upami gas ideal dipaksa ngembangkeun sacara isotermis,
+    manehna nu bener?" -- `upami`, `manehna` and `nu` are SUNDANESE, not
+    Cirebonese.
+    The cause is in the scorer's configuration: LANGS["cirebonese"] uses
+    Javanese as the contaminant and Indonesian as the screen, and Sundanese
+    appears in neither. So the log-odds contrast has nothing to penalise
+    Sundanese vocabulary with, and it scores as strongly-target.
+    This matters beyond the pilot: the Cirebonese LID accept-list was widened to
+    admit sun_Latn on 2026-08-19 (P1.4), which means the two instruments now
+    BOTH let Sundanese through, and the s_disc evidence used to justify that
+    widening (sun_latn mean +0.489 vs jav_latn +0.274) is itself an artifact of
+    the missing screen.
+
+    FIXED 2026-09-02. `screen` is now a LIST and the contrast is taken against
+    the strongest rival. Re-anchored medians over 400 docs:
+
+        scorer        cbn      jav      ind      sun      ban
+        cirebonese  +1.750   -0.200   -0.455   -1.630   +0.794
+        balinese    -1.116   -2.404   -2.359   -2.535   +2.532
+
+    Sundanese now sits at -1.630 instead of scoring as strongly-target. The
+    Balinese scorer barely moved, as expected -- Balinese was never being
+    confused with Sundanese. One residual gap: the Cirebonese scorer still
+    rates real BALINESE at +0.794, so Balinese is unscreened for it; that is
+    not a plausible generator drift, but do not use the cbn scorer to separate
+    cbn from ban.
+
+- id: F36
+  status: established
+  claim: "Fixing the Sundanese screen REORDERS the generator bake-off -- the SEA-LION models were being credited for Sundanese."
+  where: autoresearch/experiments/results/phase62_generations/
+  detail: >
+    All 120 persisted generations per candidate rescored under the fixed
+    Cirebonese scorer (this is why phase62 persists its output):
+
+        candidate                       old med   fixed med   change
+        Qwen3-1.7B-Q8                    +0.541     +0.427      -21%
+        Qwen3-4B-Instruct                +0.554     +0.417      -25%
+        Llama-SEA-LION-v3.5-8B-R         +0.479     +0.187      -61%
+        Gemma-SEA-LION-v4.5-E2B          +0.333     +0.171      -49%
+
+    The SEA-LION models lose roughly half their score, the Qwen models a
+    quarter, so the ranking inverts: Qwen3-1.7B and Qwen3-4B now lead on
+    language and the SEA-LION models trail. Llama-SEA-LION-8B's s_disc pass rate
+    also falls hardest, 93.3% -> 67.5%.
+    This RETRACTS the claim, made earlier the same day, that Llama-SEA-LION-8B
+    was the quality leader "with the best of both" -- that ranking was an
+    artifact of the missing screen. It also extends F12: SEA-LION does not just
+    write Javanese when asked for Cirebonese, it writes Javanese AND Sundanese,
+    and both instruments were rewarding it.
+    Every Cirebonese s_disc figure recorded before 2026-09-02 is inflated. The
+    Balinese figures are unaffected.
+
+- id: F37
+  status: established
+  claim: "The generator choice is LANGUAGE-DEPENDENT and opposite for the two languages: SEA-LION for Balinese, Qwen for Cirebonese."
+  where: autoresearch/experiments/results/phase62_generator_bakeoff.json
+  detail: >
+    Both languages measured on taco, n=120, thinking disabled, scorer version
+    2026-09-02-sun-screen:
+
+        BALINESE (real-corpus anchor +2.532)
+          Gemma-SEA-LION-v4.5-E2B   median +1.732   93.3% pass   216.1 ch/s
+          Qwen3-4B-Instruct         median -0.271    6.7% pass    31.0 ch/s
+
+        CIREBONESE (real-corpus anchor +1.750)
+          Qwen3-1.7B-Q8             median +0.427   82.5% pass   518.4 ch/s
+          Qwen3-4B-Instruct         median +0.417   87.5% pass   534.1 ch/s
+          Llama-SEA-LION-8B-R       median +0.187   67.5% pass   167.8 ch/s
+          Gemma-SEA-LION-v4.5-E2B   median +0.171   72.5% pass   189.7 ch/s
+          tiny-aya-global           median +0.086   59.2% pass   502.8 ch/s
+
+    The two orderings are INVERTED, and the gap is not marginal in either
+    direction: SEA-LION scores +1.732 on Balinese and +0.171 on Cirebonese,
+    Qwen scores +0.417 on Cirebonese and -0.271 on Balinese. Running the
+    bake-off on one language and generalising would have picked the wrong model
+    for the other.
+    The explanation is training data, and it is the same story as F13: Balinese
+    is in SEA-LION's declared language coverage, while Cirebonese has ZERO
+    presence on the Hub and is in nobody's pretraining set. So for Balinese the
+    question is which model knows the language; for Cirebonese no model does,
+    and the score reflects which one drifts least.
+    Note the quality asymmetry this produces. Balinese generation reaches 68% of
+    the real-corpus anchor and is usable now. Cirebonese reaches 24% -- the best
+    available generator still writes something much closer to Javanese/Sundanese
+    than to Cirebonese, which is the same wall F34 hit on translation.
+
+- id: F38
+  status: established
+  claim: "The Cirebonese generator ranking is NOT trustworthy -- colloquial Indonesian evades the screen, and the top-ranked model writes it."
+  where: autoresearch/experiments/results/phase62_generations/
+  detail: >
+    Reading the actual generated text rather than the score, at the median item
+    of each candidate:
+
+      Qwen3-4B (+0.416): "Wanda Oha Suta, wanda resmi di Hello! Project, kasep
+        banget jadi wanda yang diundang ngobrol lewat Ustream... ngerangkai
+        macem-macem topik, sampai kita nyambungin hati... jadi lebih deket"
+        -- that is COLLOQUIAL JAKARTA INDONESIAN (banget, ngobrol, nyambungin,
+        deket), not Cirebonese.
+      SEA-LION (+0.170): "Band-band kaya Green River... kinten ngawodani genre
+        iki. Mudhoney mah amiji tolih sukses teng dekade iki" -- Javanese with a
+        few Cirebonese markers.
+      real Cirebonese (+1.182): "Umahe bocah tanggaan... blajar ning sekolah...
+        klambine abang meret sampe gawe silo".
+
+    The cause, measured directly: the Cirebonese screen corpus is
+    id_valid_hq_5000, which is FORMAL Indonesian. Scoring probe text:
+
+        formal Indonesian                -0.470
+        colloquial Jakarta Indonesian    +0.439   <-- ABOVE Qwen's median
+        real Javanese                    +0.988
+        real Cirebonese                  +1.381
+
+    So informal Indonesian is not screened at all, and a model that writes it
+    scores as reasonably-Cirebonese. This is the SECOND blind spot found in the
+    same scorer in one day (Sundanese was the first, F35), and it lands on the
+    candidate the fixed scorer promoted to first place.
+    CONSEQUENCE: the Cirebonese half of D4 is withdrawn. The ranking measured
+    which model's vocabulary the scorer failed to penalise, not which model
+    writes Cirebonese -- and on the text, NEITHER does. Fixing it needs a
+    colloquial-Indonesian screen corpus, which the programme does not currently
+    have.
+    The BALINESE verdict is unaffected and survives independent inspection: the
+    SEA-LION sample is unmistakably Balinese ("Babad punika nyaritayang antuk
+    elung datu... sane ngamargiang tapa"), Qwen's is visibly Javanese ("Pilem
+    iki matur... nggulung pisan"), and the scores agree with the text.
+
+- id: F39
+  status: established
+  claim: "The current generator prompt is Arm A plus a thin slice of Arm C -- lexicon hints only, no example sentences and no grammar."
+  where: autoresearch/exp/e2_generate.py
+  detail: >
+    What the prompt actually contains, read from build_system/build_user:
+      1. A system message IN INDONESIAN: "write ONE short paragraph (4-8
+         sentences) ONLY in Balinese/Cirebonese on the same topic as the
+         Indonesian text; do NOT translate sentence by sentence; use some of the
+         supplied vocabulary; output only the text."
+      2. An Indonesian exemplar, truncated to 600 chars, as a TOPIC SEED.
+      3. Up to 10 lexicon hints as "indonesian -> target" pairs, looked up from
+         the exemplar's content words in dict/{bali,cbn}_idn.json.
+
+    So of the Arm C ingredients the user asked about: LEXICON yes, and it is
+    working -- mean 7.76 hints/prompt for Balinese and 6.76 for Cirebonese, with
+    only 3.8% / 6.5% of exemplars getting none. PARALLEL EXAMPLE SENTENCES no.
+    GRAMMAR OR LINGUISTIC DESCRIPTION no, none at all.
+
+    And the Arm A guidance is weaker than the name suggests: the SAE gap latent
+    is attached to each exemplar (131 latents for ban, 167 for cbn) and recorded
+    in the output, but it is NEVER stated in the prompt. The "gap guidance" acts
+    entirely through WHICH exemplar is sampled, not through any instruction to
+    the model. Nothing tells the model what the gap is.
+
+    This is exactly the hole the proposed Arm A x C direction is meant to fill,
+    and it locates the novelty precisely: adding real parallel example sentences
+    is the S1.3 `block_shot` experiment that collapsed 85% of generations under
+    the length floor, and adding contrastive grammar is untried.
+
+    RETRACTED, same session: I first reported that "55-63% of exemplars look
+    like citation/list junk" from a caps-and-digits heuristic. Inspection showed
+    the heuristic flags proper-noun-heavy PROSE -- a band biography and a news
+    lede were both flagged -- so roughly a third of its hits were real. Some
+    exemplars genuinely are junk (Cyrillic character tables, bibliographies were
+    both observed), but there is no measured rate and none should be quoted.
+
+- id: F40
+  status: established
+  claim: "Prior work is explicit: parallel example sentences carry almost all the benefit; NARRATIVE grammar adds little, but CODIFIED rules do help."
+  where: "arXiv 2409.19151 (ICLR 2025); arXiv 2607.22376"
+  detail: >
+    Checked against the sources on 2026-09-02 rather than from memory.
+
+    Aycock, Stap et al., "Can LLMs Really Learn to Translate a Low-Resource
+    Language from One Grammar Book?" (ICLR 2025) ablate a grammar book into its
+    parts and find almost all improvement comes from the PARALLEL EXAMPLES, not
+    the grammatical explanations: grammar prose is worth +0.7 chrF++ into
+    Kalamang and actually LAGS the parallel sentences by 0.3 into English, while
+    removing the parallel data costs up to 8 chrF++. It generalises -- on Nepali
+    the book's parallel sentences alone beat the full book by 4 chrF++. Their
+    recommendation is that data collection for extremely-low-resource MT should
+    target parallel data over linguistic description, and that examples WITH
+    GLOSSES are the token-efficient form.
+
+    Ravikumar, Ahmadi, Jager and Sennrich, "A Factorial Study of Synthetic Data
+    Generation for Low-Resource Machine Translation using Grammar Books"
+    (Kalamang, Tuatschin, Mandan) reach the same ordering -- "LLMs primarily
+    benefit from embedded parallel sentences rather than raw grammatical
+    descriptions" -- and add the refinement that matters here: when grammatical
+    rules are MANUALLY CODIFIED into structured representations they do improve
+    quality, substantially so for some languages. So the ordering is
+    parallel examples > codified rules/paradigm tables > narrative grammar prose.
+
+    TWO CONSEQUENCES FOR THIS PROGRAMME.
+    (1) It reprioritises the Arm C+ plan. The original proposal was to mine
+    language-education books for "linguistic aspects", which is the LOWEST-value
+    layer as written. S2.6 should target paradigm TABLES and contrastive rule
+    statements, not grammar prose -- and parallel sentences, which we already
+    have in quantity, come first.
+    (2) NOVELTY IS INTACT. Both papers are about MT: they generate synthetic
+    PARALLEL data and evaluate translation quality. This programme generates
+    synthetic PRETRAINING text evaluated by OOD perplexity, and neither paper
+    uses SAE or coverage-gap-guided selection of any kind. The overlap is in the
+    ingredient ordering, which is a prior to adopt, not a result to re-derive.
+
+- id: F41
+  status: established
+  claim: "Parallel example sentences act as a FLOOR, not a lift: they eliminate failures without making typical output more target-like."
+  where: autoresearch/experiments/results/phase62_generations/AB-*-n360__balinese.jsonl
+  detail: >
+    A/B on Balinese, Gemma-SEA-LION-E2B, n=360 per arm, identical in every
+    respect except that one prompt carries k=4 retrieved parallel sentence pairs
+    alongside the lexicon glosses:
+
+        arm              n     median      mean    pass    median chars
+        lexicon only    360    +1.828    +1.695   95.6%        424
+        + parallel k=4  360    +1.827    +1.827   99.2%        470
+
+        median difference  -0.011   95% CI [-0.125, +0.148]  NOT significant
+        mean   difference  +0.132   95% CI [+0.013, +0.256]  SIGNIFICANT
+
+    The median is unchanged and the mean is significantly higher, which locates
+    the whole effect in the LEFT TAIL: the intervention does not make a typical
+    generation more Balinese, it removes the bad ones. Pass rate 95.6% -> 99.2%.
+    That is a useful property for corpus building -- ~3.6pp more usable output
+    per generation run, before any filtering -- but it is NOT the "parallel
+    examples teach the language" effect the MT literature reports (F40), and it
+    should not be described as one.
+    Cost is small: raw throughput 242.8 -> 225.8 ch/s from the longer prompt,
+    roughly neutral once the higher pass rate is counted.
+    NOT the block_shot failure (S1.3): median length rose 424 -> 470 chars and
+    neither arm produced a single sub-200-character generation. Adding real
+    PASSAGES as style exemplars collapsed 85% of output under the length floor;
+    adding sentence-level pairs as translation demonstrations does the opposite.
+    That distinction is now measured rather than assumed.
+    LIMIT, and it is the important one: s_disc measures language identity, not
+    quality (F4/F6). It cannot show whether this text trains a better model. The
+    literature's claim is about downstream translation quality, and testing the
+    equivalent here needs a matched-token training run -- the only instrument
+    that has ever settled anything in this programme.
+
+- id: F42
+  status: established
+  claim: "For Cirebonese, parallel examples cut the ACTUAL defect -- Indonesian and Betawi contamination -- by half to seven-eighths, even though s_disc does not move."
+  where: autoresearch/experiments/results/phase62_generations/CBN-*-n240__cirebonese.jsonl
+  detail: >
+    A/B on Cirebonese, Qwen3-4B, n=240 per arm, identical except for k=4
+    retrieved parallel sentence pairs. LID label distribution:
+
+        label                  lexicon only   + parallel k=4   change
+        jav_latn (Jav-family)      100             177          +77%
+        ind_latn (Indonesian)       62              33          -47%
+        bew_latn (Betawi/Jakarta)   28               4          -86%
+        sun_latn                    33               9          -73%
+        ban_latn                     9              10            --
+        LID pass rate            44.2%           74.2%        +30 pts
+
+        s_disc median             +0.192          +0.147   not significant
+                                                           CI [-0.124,+0.018]
+
+    READ THIS AGAINST THE RIGHT CRITERION. Cirebonese genuinely sits between
+    Javanese and Sundanese, and the training recipe adds Javanese (and can add
+    Sundanese) regardless, so drift toward the Javanese family is not the defect
+    -- drift toward INDONESIAN is, because Indonesian is not part of Cirebonese
+    and contaminating a Cirebonese corpus with it is the F7 failure repeating.
+    On that criterion the intervention is a clear win: Indonesian roughly halves
+    and Betawi/Jakarta slang nearly disappears, while output concentrates into
+    the Javanese family.
+    s_disc stays flat because it measures cbn-vs-jav discrimination -- output
+    becoming MORE Javanese is not something it rewards. That is a limitation of
+    the instrument for this decision, not evidence against the intervention, and
+    it is why the defect-composition table above is the better readout for
+    Cirebonese than any single score.
+    Cost: throughput 494.9 -> 304.4 ch/s from the longer prompt, offset by the
+    30-point pass-rate gain -- roughly neutral on usable output, clearly
+    positive on cleanliness.
+
+- id: F43
+  status: established
+  claim: "block_shot RESOLVED: real passages do NOT collapse length when kept short and framed as style reference -- and combined with parallel pairs they give the cleanest Cirebonese yet."
+  where: autoresearch/experiments/results/phase62_generations/CBN-*-n240__cirebonese.jsonl
+  detail: >
+    2x2 factorial on Cirebonese, Qwen3-4B, n=240 per arm, local GPU:
+
+        arm                  s_disc  LIDpass   ind   bew   jav  medchar  <150ch
+        lexicon only         +0.192    44.2%    62    28   100     346    4.6%
+        + parallel x4        +0.147    74.2%    33     4   177     356    5.4%
+        + real x2            +0.243    72.9%    14    16   179     365    2.9%
+        + parallel + real    +0.214    82.1%    14     5   201     390    2.9%
+
+    THE LENGTH COLLAPSE DOES NOT REPRODUCE. S1.3 recorded that adding two real
+    passages as style exemplars drove 85% of generations under the length floor.
+    Here median length rises MONOTONICALLY across arms, 346 -> 390 chars, and
+    the sub-150-character share FALLS, 4.6% -> 2.9%. So the original collapse
+    was not caused by real monolingual text as such. The two things changed
+    here are that passages are capped at ~420 chars rather than whole documents,
+    and that they are framed as "notice the style, do not copy or continue"
+    rather than as something to imitate. One of those is the cause; this does
+    not separate them, and it does not need to in order to unblock the arm.
+
+    BOTH INGREDIENTS HELP AND THEY COMPOSE. On the criterion that matters for
+    Cirebonese -- Indonesian contamination, not Javanese drift (F42) -- real
+    passages are the stronger single ingredient (ind 62 -> 14, a 77% cut, versus
+    parallel's 47%), while parallel pairs are better at removing Betawi/Jakarta
+    slang (28 -> 4 versus 28 -> 16). Combined, both defects are at their minimum
+    (ind 14, bew 5), LID pass is highest at 82.1%, and output is longest.
+    s_disc is highest for real-only (+0.243) and slightly lower combined
+    (+0.214), but the differences are small next to the anchor of +1.590 and
+    s_disc is the wrong readout here for the reason given in F42.
+
+    RECOMMENDED CIREBONESE RECIPE: Qwen3-4B-Instruct, thinking disabled, Arm A
+    exemplar + lexicon glosses + 4 parallel sentence pairs + 2 short real
+    Cirebonese passages. This is the least-contaminated configuration measured.
+    It still produces Javanese-leaning Cirebonese and any write-up must say so.
+
+- id: F44
+  status: established
+  claim: "For BALINESE the best ingredient is real passages alone, not the parallel pairs currently generating -- and combining the two is slightly worse than real alone."
+  where: autoresearch/experiments/results/phase62_generations/AB-*-n360__balinese.jsonl
+  detail: >
+    2x2 factorial, Gemma-SEA-LION-E2B, n=360 per arm, real-corpus anchor +2.532:
+
+        arm                  s_med    s_mean    pass   medchar  <200ch
+        lexicon only        +1.828    +1.695   95.6%     424     0.0%
+        + parallel x4       +1.827    +1.827   99.2%     470     0.0%
+        + real x2           +2.044    +2.025  100.0%     435     0.0%
+        + parallel + real   +2.030    +1.961   99.7%     496     0.0%
+
+        mean vs baseline, bootstrap 95% CI:
+          + parallel x4      +0.132  [+0.013, +0.255]  significant
+          + real x2          +0.329  [+0.206, +0.448]  significant  <-- best
+          + parallel + real  +0.266  [+0.148, +0.388]  significant
+
+    Real passages are the strongest single ingredient and, unlike parallel pairs
+    (F41), they move the MEDIAN as well as the mean -- +1.828 to +2.044, i.e.
+    81% of the way to the real-corpus anchor against 72% for the baseline. This
+    is a genuine quality shift, not just failure removal.
+    Adding parallel pairs ON TOP of real passages is slightly WORSE than real
+    alone (+0.266 vs +0.329). The intervals overlap so this is not a firm
+    ordering, but there is no evidence the two compose for Balinese.
+
+    THE LANGUAGES HAVE DIFFERENT OPTIMA, which mirrors the generator split
+    (F37). Cirebonese wants BOTH ingredients -- combined gave its lowest
+    Indonesian and Betawi contamination and its highest LID pass (F43) --
+    while Balinese wants real passages only. Do not assume one recipe transfers.
+
+    OPERATIONAL CONSEQUENCE: the 100M Balinese run launched earlier today uses
+    lexicon + parallel, which this now shows to be the weaker configuration.
+    Caught at 3.9% of target, so restarting costs about an hour.
+
+- id: F45
+  status: established
+  claim: "Generation was concurrency-bound, not memory-bound: 32 slots per GPU is ~50% faster than 8, and 64 buys nothing."
+  where: research/registry/tasks.yaml S1.10
+  detail: >
+    Measured on one 2080 Ti, Gemma-SEA-LION-E2B-Q8, same bundle and client:
+
+        config                          VRAM used   throughput
+        -c 16384  --parallel 8          3,256 MiB   ~1,012 ch/s
+        -c 65536  --parallel 32         4,568 MiB    1,518 ch/s   <-- chosen
+        -c 131072 --parallel 64 -b 8192 7,132 MiB    1,528 ch/s
+
+    Going 8 -> 32 slots gives +50% for 1.3 GB more VRAM. Going 32 -> 64 gives
+    +0.7% for another 2.5 GB, so the ceiling is compute, not KV cache -- an
+    11 GB card was never the constraint at this model size, and the original
+    3.2 GB occupancy was concurrency starvation rather than a memory limit.
+    Fleet effect: ~4,050 ch/s -> ~5,600 ch/s across four GPUs, cutting the 100M
+    run from ~27h to ~19h.
+    RE-TESTED PROPERLY. The first 32->64 comparison ran only 240s and never
+    filled its slots. With a real warm-up, 64 slots gives 1,638 ch/s against
+    32's 1,518 -- +8%, worth taking since VRAM is free (7.6 GB of 11.2 GB).
+    THE REAL FINDING IS THAT THE GPU IS NOT THE BOTTLENECK. Utilisation sits at
+    ~42-50% at BOTH 32 and 64 slots, with 63/64 slots reported busy, client CPU
+    at 5.5% and host load 4.3 of 40 cores. Nothing on the request path is
+    starved. A 2B-class model at Q8 on Turing is bandwidth-bound per decode
+    step, so occupancy plateaus well below 100% however many sequences are in
+    flight -- more concurrency cannot fix that, and neither can more VRAM.
+    Running TWO server instances on one GPU is the lever that could exploit the
+    idle half. Attempted and it SEGFAULTED, most likely a CUDA init race against
+    the previous server's memory not yet being released; staggering the starts
+    fixed an identical crash across GPUs, so it is worth retrying with a delay
+    rather than abandoning.
+    Fleet effect of what was adopted: ~4,050 -> ~5,100-5,600 ch/s, cutting the
+    100M run from ~27h to ~19h.
+
+    Two notes for reuse. Prompt PROCESSING dominates here because Arm A prompts
+    carry an exemplar plus examples, which is why -b/-ub matter at all and why
+    more in-flight requests help more than a bigger context per slot. And server
+    verbosity must be lowered (-lv 1): at the default the four logs reached
+    385 MB EACH in two hours, which would have been ~20 GB over the full run.
+
+- id: F46
+  status: established
+  claim: "The generation runner overshot its token target on every resume -- it counted only the current session."
+  where: research/taco_generate.py
+  detail: >
+    Found when the run was restarted after the throughput tuning. The stop
+    condition compares a TOTAL token target against a counter that started at
+    zero each time the process launched, so a resumed run would have generated
+    the full 100M ON TOP of whatever was already on disk. The run had 11.08M
+    tokens down at that point, so it would have overshot by ~11%, and repeated
+    resumes would compound -- exactly the failure mode a resumable long job is
+    supposed to prevent.
+    Fixed by seeding the counter from the existing shards, which the resume path
+    already reads for its index set. Shard numbering was also restarting at
+    zero, which would have overwritten earlier shards; now it continues.
+    The log line now distinguishes session throughput from total progress
+    ("1,500 docs this session | ~11.26M tok total (11.3% of target)"), because
+    conflating the two is what hid the bug.
+
+- id: F47
+  status: established
+  claim: "Production generation is validated at scale, but the A/B's +2.044 was optimistic -- the whole pool runs ~+1.85."
+  where: /root/gen/ban_100M_real2 (taco), sampled 2026-09-03
+  detail: >
+    Five shards sampled from the live 100M run, 8,700 docs total:
+
+        shard        src_i range        median    pass
+        00005     24,747 - 25,923       +1.766   98.4%
+        00025    120,769 - 122,527      +1.846   99.7%
+        00040    195,814 - 201,634      +1.823   99.7%
+        00060    295,876 - 297,546      +2.255  100.0%
+        00080    395,847 - 397,504      +1.843   99.1%
+
+    Health is excellent and uniform: LID ban_latn 97.7% of a 1,200-doc sample,
+    0 empty documents, 0.00% exact duplicates, 0% under 200 chars, median 410
+    chars, zero request errors in 47M tokens. Quality VARIES by exemplar
+    (+1.77 to +2.26) with no downward trend across pool position, so this is
+    variation rather than degradation.
+
+    But the level sits near +1.85, not the +2.044 the A/B predicted. Two causes,
+    separated by a controlled test on identical exemplars:
+      * SAMPLING, worth ~0.10. The A/B went through llm_client
+        (temperature 1.0, min_p 0.0, max_tokens 1400); the taco runner sends
+        temperature 0.9, max_tokens 512 and inherits the server's min_p 0.05.
+        Head to head on the same 200 prompts: A/B params +2.421, taco params
+        +2.324.
+      * EXEMPLAR COVERAGE, the larger share. The A/B scored a 360-item stride
+        sample of the pool; production walks all 625,432 exemplars including
+        the weaker regions.
+    The A/B COMPARISON is unaffected -- every arm used the same stride sample,
+    so real-passages-beats-parallel still holds. What was optimistic is the
+    absolute number, and ~+1.85 is the honest expectation for the finished
+    corpus.
+    NOT switching sampling mid-run: +0.10 does not justify a corpus whose first
+    47% and last 53% were sampled differently. Use llm_client's parameters in
+    taco_generate.py for the NEXT run.
+
+- id: F48
+  status: established
+  claim: "The 512-token cap truncates nothing -- the 1% that reach it are repetition loops, and the existing filter rejects 100% of them."
+  where: /root/gen/ban_100M_real2 shards, 8,600 docs sampled
+  detail: >
+    Asked whether max_tokens=512 was cutting generations short. It is not.
+
+        completion_tokens: median 121, mean 125, p95 152, max 512
+        at the 512 cap:    87 / 8,600 = 1.01%
+
+    The distribution is BIMODAL with nothing in between -- 5,616 docs in the
+    64-127 band, 2,890 in 128-191, 6 in 192-255, then a gap, then 87 sitting
+    exactly at the cap. A cap that was truncating real output would produce a
+    smooth pile-up approaching it; this shape means generations either finish
+    cleanly or run away.
+    They finish cleanly: 99.6% of non-capped docs end in sentence punctuation
+    (8,479 of 8,513 end in "."). The prompt asks for 4-8 sentences and ~121
+    tokens is exactly that.
+    The 87 capped docs are DEGENERATE, not truncated. A representative tail
+    reads " a a a a a a a a a a ..." -- a repetition loop that would have run
+    to any cap. repeat_penalty is 1.0 in both the A/B and production configs,
+    which is why loops are possible at all.
+    So the cap is acting as a safety net rather than a constraint, and lowering
+    generation cost by ~1% of wasted tokens.
+    THEY ARE ALREADY HANDLED. Running quality_utils.evaluate_text on them
+    (heuristics only, no LID): capped docs pass 0.0%, rejected as
+    repetition_ratio 80 / token_too_long 7. Non-capped docs pass 98.7%. The
+    post-hoc filter removes every one, which is the design working as intended --
+    generate raw on taco, filter on the main host.
+    ONE GAP TO CLOSE FOR THE NEXT RUN: taco_generate.py records
+    completion_tokens but NOT finish_reason, so truncation had to be inferred
+    from the token count. Record finish_reason directly.
+
+- id: F49
+  status: established
+  claim: "Filtering is now a single reusable step, and it removes the degenerate loops at 1.6-2.5% alongside off-language text."
+  where: src/scaleres/dataprep/filter_synthetic.py
+  detail: >
+    Four gates in cost order -- degenerate/repetition heuristics, exact dedup,
+    GlotLID, then s_disc -- with every gate's removals counted separately, so
+    "what did we lose and to what" is always answerable.
+    Applied to the two Balinese corpora, matched to 6.01M tokens each:
+
+        corpus     docs in   kept    keep    tokens   s_disc med  off-lang LID
+        control     54,965  52,328  95.2%  6,010,388     1.7076        765
+        real2       59,320  57,452  96.9%  6,010,450     1.8501        395
+
+    The repetition gate is doing the work the operator asked about: 1,352
+    repetition-loop docs removed from control, 917 from real2 -- the " a a a a
+    a ..." class from F48. token_too_long removes another 165 / 83.
+    The treatment corpus is cleaner on every axis: higher keep rate, HALF the
+    off-language LID labels (395 vs 765), and a higher s_disc median. That is
+    consistent with F44 and is now measured on ~55k documents per arm rather
+    than 360.
+
+- id: F50
+  status: established
+  claim: "Synthetic-only CPT DAMAGES out-of-distribution perplexity -- 225.6 -> ~470, more than double -- and the two corpora are indistinguishable."
+  where: models/S19-ban-{ctrl,real2}
+  detail: >
+    S1.9 as first designed: same base, same tokenizer, same hyperparameters,
+    seed 42, 2 epochs, on synthetic corpora matched at 6,010,388 tokens after
+    filtering. Evaluated on the verified-unseen OOD set with identical packing:
+
+        model                      OOD loss    OOD ppl
+        BASE (no CPT)                5.4186      225.6
+        ctrl  (lexicon+parallel)     6.1373      462.8
+        real2 (lexicon+real)         6.1844      485.1
+
+    BOTH ARMS ARE FAR WORSE THAN THE BASE MODEL. Training on synthetic text
+    alone for two epochs roughly doubles OOD perplexity on real Balinese. This
+    is consistent with F1 (a real neighbour token is worth ~42x a synthetic
+    one) and with F10 (format-only training destroyed language modelling until
+    target text was mixed in), and it says plainly that synthetic data is a
+    supplement, never a substitute.
+
+    MY EXPERIMENTAL DESIGN WAS WRONG, and that is the main lesson. Synthetic-
+    only CPT is not a recipe anyone would ship; the established recipe is real
+    plus synthetic. Testing corpora in a configuration nobody uses answers a
+    question nobody asked, and the result -- both arms damaged -- says more
+    about the configuration than about either corpus.
+
+    THE CORPUS COMPARISON IS INCONCLUSIVE, and two measurements disagree on its
+    sign: the training loop's own eval put real2 marginally ahead (6.3497 vs
+    6.3519) while this independent evaluation put ctrl ahead (6.1373 vs 6.1844).
+    Both gaps are far smaller than the gap to baseline, and they invert between
+    measurements, so the honest reading is that the two corpora are
+    indistinguishable at 6M tokens on one seed.
+    So the pre-committed prediction (real2 wins, because it scores higher on
+    s_disc and is cleaner) is NOT supported -- but neither is its converse.
+    F4 stands unchallenged rather than extended: this run does not show that
+    s_disc fails to predict training value, it shows the test was built wrong.
+    Re-run as S19b with real + synthetic mixtures, the only difference between
+    arms being which synthetic corpus is mixed in.
+
+- id: F51
+  status: established
+  claim: "S1.9 re-run correctly: the mixture HELPS (ppl 225.6 -> 197), but the two synthetic corpora are indistinguishable -- s_disc did not predict training value."
+  where: models/S19b-ban-mix-{ctrl,real2}
+  detail: >
+    Same base, tokenizer, hyperparameters and seed; 1 epoch; the ONLY
+    difference between arms is which synthetic corpus is mixed into the same
+    145,427 real Balinese documents. All five models evaluated on the
+    verified-unseen OOD set with identical packing:
+
+        model                            OOD loss   OOD ppl
+        BASE (no CPT)                      5.4186     225.6
+        mix + ctrl  (lexicon+parallel)     5.2879     197.9
+        mix + real2 (lexicon+real)         5.2842     197.2
+        synth-only ctrl                    6.1373     462.8
+        synth-only real2                   6.1844     485.1
+
+    TWO RESULTS, and only the first is strong.
+    (1) THE MIXTURE HELPS. Real + synthetic beats the base model by 28 ppl
+    (225.6 -> 197), while synthetic ALONE more than doubles perplexity. The
+    same 6M synthetic tokens are useful or harmful depending entirely on
+    whether real data is present. This is F2's mixture result reproduced on a
+    fresh corpus and a fresh generator, and it is the strongest practical
+    guidance here: never CPT on synthetic alone.
+    (2) THE CORPORA ARE INDISTINGUISHABLE. 197.2 vs 197.9 ppl, a gap of 0.7 on
+    ~197, from corpora that differ substantially on every instrument --
+    s_disc median 1.850 vs 1.708, off-language LID 395 vs 765, keep rate 96.9%
+    vs 95.2%. real2 is nominally ahead, in the direction predicted, by an
+    amount indistinguishable from noise on a single seed.
+
+    SO THE PRE-COMMITTED PREDICTION IS NOT CONFIRMED. A corpus that scores
+    materially better on every available instrument trains no better. That is
+    the sixth instrument to fail the matched-training-run test, and it extends
+    F4 rather than merely restating it: s_disc discriminates LANGUAGE well
+    (F22 measured its error rate on gold data) and still does not predict
+    downstream value.
+    Caveats kept deliberately: one seed, 6M synthetic tokens, one model size,
+    one epoch, and 21 eval blocks. This bounds the effect as "smaller than seed
+    noise at this scale", not as "exactly zero". A 3-seed replication at the
+    100M scale would sharpen it, and the 100M corpus now finishing is what
+    makes that possible.
+    PRACTICAL CONSEQUENCE: stop selecting synthetic corpora on s_disc. Use it
+    to catch drift and contamination -- which it does well -- and let the
+    mixture, not the filter, carry the quality.
+
+- id: F19
+  status: established
+  claim: "Aya's Minangkabau split is the language's biggest listed resource and its Arabic-script half is <unk>-corrupted."
+  where: autoresearch/experiments/results/S2_1_pull_report.json
+  detail: >
+    The sweep lists CohereLabs/aya_collection_language_split at 1,382 MB for
+    `min` -- 7x every other Minangkabau source combined, and 87% of the
+    language's headline total. Sampling the stream at four offsets on
+    2026-09-02 found the corruption tracks the `script` field exactly:
+
+        offset       script    <unk> share of target chars    rows >30% <unk>
+        0-20k        68% Arab            37.8%                    50.7%
+        200k         100% Arab           45.0%                    66.9%
+        800k         100% Arab           75.4%                    90.2%
+        2.0M         100% Latn            0.0%                     0.0%
+
+    So `script == "Latn"` is a clean filter and the source is salvageable, not
+    dead. Every sampled row is also machine-translated English QA (Flan-CoQA,
+    Adversarial QA, Flan-CoT, Wiki-split-inst, all marked "(T)"), so even the
+    clean half is task data, not native Minangkabau prose -- it belongs in the
+    task pile, never in a monolingual pretraining count.
+    THE GENERAL LESSON, which is why acquisition is `lead` and not delegable:
+    the single largest number in the S2.1 plan was mostly unusable, and nothing
+    short of opening the rows would have shown it. Sizes from the
+    datasets-server are bytes on disk, not usable tokens.
+
+- id: F20
+  status: established
+  claim: "Sweep byte counts understate real text by up to 2x -- they are not a supply estimate."
+  where: autoresearch/experiments/results/S2_1_pull_report.json
+  detail: >
+    Measured on the actual pull: HPLT ace 26.7 MB listed -> 50.8 MB of text,
+    min 41.5 -> 74.8; fineweb-2 ace 5.1 -> 13.5. The datasets-server figure is
+    parquet-on-disk, the pull figure is raw UTF-8, so the two differ by
+    compression and by which columns are counted.
+    Direction matters: Gate G1 verdicts based on sweep bytes are CONSERVATIVE
+    for the sources that compress well, so `min` and `ace` clear more easily
+    than estimated -- but the same correction does not rescue a source that is
+    corrupt (F19). Re-state every G1 number from pulled text, not from the sweep.
+
+- id: F15
+  status: established
+  claim: "dataset/ift/ban_ift_6k is not instruction data."
+  where: memory/p0-p1-expansion-groundwork.md
+  detail: >
+    5,789 of 6,026 rows (96.1%) are Balinese Wikipedia articles with
+    Pustaka/Pranala jaba boilerplate wrapped in a Qwen chat template with a
+    reverse-generated instruction. Exactly ONE row is MCQA-shaped, and some
+    instructions do not match their answer. It teaches encyclopedia
+    continuation and cannot fix the label-prior collapse.
+
+- id: F16
+  status: established
+  claim: "Two config-name traps that can retire a language by accident."
+  where: autoresearch/experiments/experiments/phase61_resource_sweep.py
+  detail: >
+    (1) A config matcher that handles `.` and `_` but not `-` returned a false
+    zero for GlotCC-V1 on EVERY language. (2) `mks_Latn` sits next to `mak_Latn`
+    on several sources but is Silacayoapan Mixtec, not Makassarese. Verify a
+    zero before acting on it.
+
+- id: F17
+  status: established
+  claim: "Google Translate covers four of the five targets, not three."
+  where: "Wikipedia, Google Translate supported-language stages"
+  detail: >
+    54th stage, June 2024: Makassar, Balinese, Acehnese, Minang, Madurese,
+    Betawi. NOT Buginese, Banjarese or Cirebonese. So a free MT baseline exists
+    for four targets and not for the South Sulawesi target.
+
+- id: F52
+  status: established
+  claim: "The Cirebonese OOD eval set is mostly Indonesian, so every Cirebonese
+    perplexity number measured against it is measuring the wrong language."
+  where: dataset/eval/cbn/ood_clean
+  detail: >
+    Whole-document s_disc median is +0.357 against a real-Cirebonese anchor of
+    +1.750; only 13.3% of documents reach +1.0 and 19.7% score at or below 0
+    (Indonesian/Javanese territory). Reading the rows confirms it: the top
+    documents are plain Indonesian prose and Indonesian poetry ("Sejarah
+    merupakan peristiwa kejadian...", "SAJAK BUAT TUHAN II").
+    The contamination is localised to one source. Of the 673 rows, 627 come
+    from cbn_valid_hq_1000 (median +0.326, 7.7% clearly Cirebonese) and 46 from
+    cbn_expanded_v4_val (median +1.552, 87.0% clearly Cirebonese).
+    Two lineages exist and only one is real Cirebonese. The "hq" lineage
+    (all_cbn_hq_dedup +0.660, cbn_hq_2k +0.725, cbn_valid_hq_1000 +0.690,
+    cbn_valid_hq_500 +0.643) is ~35-39% Cirebonese. The "clean v3/v4" lineage
+    (cbn_clean_v3_train +1.279 seg, cbn_clean_v3_val +1.438, cbn_expanded_v4_val
+    +1.407, cbn_expanded_v4_train +1.412) is 85-92% Cirebonese.
+    MECHANISM, and it is the ugly part: within ood_clean the cbn_valid_hq_1000
+    portion scores 7.7% pure, but the standalone dataset scores 36.1%. The
+    verified-unseen decontamination step preferentially REMOVED the genuine
+    Cirebonese rows -- they overlapped with training -- and kept the Indonesian
+    ones, which did not. Decontamination concentrated the contamination.
+    The Balinese eval sets are healthy and unaffected: nusax_ood_clean median
+    +1.728 with 78.3% of documents at or above +1.0, so the S1.9 result and
+    every other Balinese perplexity number stands.
+    FIX: rebuild the Cirebonese floor from the clean lineage
+    (cbn_clean_v3_val 199 rows + cbn_expanded_v4_val 399 rows, ~220k tokens),
+    s_disc-gated and decontaminated against training.
+    NOTE ON THE INSTRUMENT: F51 showed s_disc does not predict downstream
+    training value among corpora already in the target language. This is the
+    other use -- detecting that text is a DIFFERENT language -- which is what
+    it was validated for (94-98% recall on gold data), and two independent
+    signals agree here (direct reading of the rows, and the ID-side control
+    scoring -0.433 against an Indonesian anchor of -0.455).
+
+- id: F53
+  status: established
+  claim: "The Cirebonese parallel corpus is Javanese-krama, not Cirebonese, so
+    the parallel-example arm of the Cirebonese generation recipe is unsound."
+  where: dataset/parallel/2lang/id_cbn_127k_filtered
+  detail: >
+    The target side of the served retrieval index scores s_disc +0.378 at
+    sentence scale, against a length-matched real-Cirebonese anchor of +1.130
+    and a length-matched Javanese anchor of -0.248 -- i.e. only 45% of the way
+    from Javanese to Cirebonese. Only 10.9% of pairs reach the real-Cirebonese
+    median. The Indonesian side scores -0.433 against an Indonesian anchor of
+    -0.455, confirming the measurement is sound.
+    Reading confirms Javanese krama, not Cirebonese: "saged ateges",
+    "meniko satunggaling", "ingkang damel saking godhong", "utawi",
+    "sanesipun", "kirang langkung".
+    Separately, 36.6% of served pairs carry Wikipedia boilerplate
+    (Referensi / Pranala luar / Lihat pula / Daftar bertopik), and the length
+    filter in parallel_hints._index does not exclude it because navigation
+    dumps land inside the 40-320 character window.
+    CONSEQUENCE: a p4 (parallel-example) Cirebonese recipe teaches the
+    generator Javanese krama under a Cirebonese label. Prefer the r2
+    (real-passage) arm, which draws on cbn_clean_v3_train and is clean.
+    F51 found the two arms indistinguishable downstream for Balinese, where
+    both sources were valid; that equivalence does not transfer to a case
+    where one source is the wrong language.
+
+- id: F54
+  status: established
+  claim: "The entire shipped synthetic Cirebonese corpus is Javanese. Zero of 400
+    sampled documents reach the language threshold, while the Balinese half of
+    the very same pipeline is 87-91% clean."
+  where: dataset/parallel/synthetic{,_clean}, haznitrama/idn-ban-cbn-synthetic
+  detail: >
+    Purity at the anchor-midpoint threshold (+0.775 for Cirebonese), 400 docs
+    sampled per column by research/audit_language_purity.py:
+      synthetic/raw               cirebonese  median +0.054   0.0% pure
+      synthetic/filtered_heuristic cirebonese median +0.087   0.0% pure
+      synthetic_clean/clean_v1    cirebonese  median +0.087   0.0% pure
+      synthetic/raw               balinese    median +1.092  90.8% pure
+      synthetic/filtered_heuristic balinese   median +1.107  87.5% pure
+      synthetic_clean/clean_v1    balinese    median +1.118  89.5% pure
+    NOT an untranslated-copy artifact, which is what makes it invisible to every
+    filter shipped so far: median token overlap with the Indonesian source is
+    0.216 and exactly 0 of 1500 rows are identical to it. The text is fluent,
+    non-degenerate, genuinely translated -- into JAVANESE. Sample:
+    "Nggunaake ancer-ancer data sejagat nang donya ora mung sekadar njiplak
+    dokumen saka siji nagara menyang akeh nagara, nanging kudu ndhewekake" --
+    ora mung / saka / menyang / akeh / nanging / kudu are Javanese ngoko.
+    MECHANISM: the generator has real Balinese in its pretraining and
+    essentially no Cirebonese, so for Cirebonese it fell back to its nearest
+    well-resourced neighbour. The same prompt, same model and same filters
+    produced good Balinese. A quality filter cannot catch this; only a
+    discriminative LANGUAGE score against the neighbour can.
+    CONSEQUENCE: every Cirebonese result built on this corpus is a Javanese
+    result, and the public dataset ships it. Balinese is unaffected.
+
+- id: F55
+  status: established
+  claim: "Cirebonese has exactly one clean data lineage; the parallel corpora
+    have none."
+  where: research/language_purity.json
+  detail: >
+    Full audit, purity at threshold +0.775 (cirebonese) / +0.708 (balinese).
+    CLEAN cbn: cbn_clean_v3_train 98.5%, cbn_clean_v3_val 97.5%,
+    cbn_expanded_v4_val 94.7%, cbn_expanded_v4_train 93.0%.
+    MIXED/CONTAMINATED cbn text: all_cbn_hq_dedup 45.0%, cbn_hq_2k 46.0%,
+    cbn_valid_hq_1000 44.5%, cbn_valid_hq_500 42.0%, all_cbn_hq_clean 39.8%.
+    ALL cbn parallel corpora fail: cirebonese_annotation-bt80 7.5%,
+    cirebonese_annotation-pct50 10.5%, combined_705k 6.2%,
+    filtered_1k_short_nowiki 32.2%, id_cbn_127k 11.2%, jv_cbn_24k 8.8%,
+    su_cbn_28k 5.8%.
+    BALINESE is healthy throughout: ban_clean_v6_train 94.5%, all three eval
+    sets 85.7-87.0%, ban_synth_ctrl 95.5%, ban_synth_real2 97.0%. Its parallel
+    corpora are weaker but usable: 3lang balinese 71.8-74.8%, combined_705k
+    balinese 67.5%, filtered_1k_short_nowiki balinese 78.5%.
+    So the Cirebonese track has ~1.3M tokens of genuine text (the v3/v4
+    lineage) and no trustworthy parallel data at all.
+
+- id: F56
+  status: established
+  claim: "The Cirebonese train/val splits were never disjoint, so no valid
+    Cirebonese eval data existed at all."
+  where: dataset/cpt/cbn_{clean_v3,expanded_v4}_{train,val}
+  detail: >
+    Overlap of the 574 pooled val documents against each training corpus:
+      cbn_clean_v3_train      53 exact duplicates,  60.3% share a 10-gram
+      cbn_expanded_v4_train  174 exact duplicates,  91.8% share a 10-gram
+      cbn_hq_2k              252 exact duplicates,  98.1% share a 10-gram
+    Decontaminating the language-gated val pool against training left 10
+    documents / 1,390 tokens. That is not an eval set, so the split had to be
+    made rather than inherited.
+    FIX (build_cbn_eval_floor): pool the whole clean lineage, exact-dedup
+    (769 duplicates removed, 3,909 unique), language-gate (3,690 kept, 94.4%),
+    then cut a provably disjoint split. Eval documents are CHOSEN not sampled --
+    each one costs training every 10-gram neighbour it has, so candidates are
+    ranked by isolation in n-gram space and the most isolated taken first.
+    RESULT: eval 400 docs / 67.5k tokens / 100% pure, train 3,164 docs /
+    1,050k tokens / 100% pure, for 126 documents and 2.8% of pool tokens spent
+    on disjointness. Leak check verified: 0 training documents share a 10-gram
+    with any eval document.
+    CARRIES A CAVEAT: 322 of the 400 eval documents come from what used to be
+    train splits, so every EXISTING Cirebonese checkpoint has seen them. The new
+    floor is valid only for runs trained on dataset/cpt/cbn_train_disjoint.
+
+- id: F57
+  status: established
+  claim: "The parallel and synthetic corpora are ordered, and their heads are
+    far worse than their bodies -- so any prefix subset is badly biased."
+  where: dataset/parallel/synthetic_clean/clean_v1
+  detail: >
+    Balinese column, threshold +0.708, 4,000 documents either way:
+      first 4,000 rows   median +0.567   33.7% pure
+      random 4,000 rows  median +1.131   90.5% pure
+    Caught because a --limit flag in clean_language_columns took a prefix and
+    disagreed with the random-sampling audit by 57 points on the same corpus.
+    The dry-run numbers it produced were an artifact of that and were discarded;
+    --limit now samples randomly.
+    GENERAL: `.select(range(n))` on any of these corpora is not a sample. Later
+    generation batches are better than earlier ones, so a prefix systematically
+    reports the corpus at its worst.
+
+- id: F58
+  status: established
+  claim: "Language cleanup, exhaustive over every row: Balinese recovers 1.4-1.9M
+    usable synthetic rows, Cirebonese recovers essentially nothing."
+  where: research/language_cleanup.json, clean_language_columns
+  detail: >
+    Gates in cost order -- short, exact duplicate, degenerate (quality_utils),
+    then s_disc language at the anchor midpoint (+0.708 ban / +0.775 cbn).
+    Rows gated on the target column, written whole so parallel pairs stay
+    aligned. Whole corpora, not samples.
+    BALINESE, kept / in:
+      synthetic/raw                1,945,129 / 2,196,290  88.6%  median +1.172
+      synthetic/filtered_heuristic 1,432,194 / 1,585,294  90.3%  median +1.173
+      synthetic_clean/clean_v1     1,393,383 / 1,544,286  90.2%  median +1.169
+      3lang bt-valid-85              168,309 /   241,408  69.7%  median +1.298
+      3lang valid-50                 161,388 /   226,950  71.1%  median +1.308
+      combined_705k                  306,390 /   490,291  62.5%  median +1.293
+      filtered_1k_short_nowiki         1,259 /     1,714  73.5%  median +1.637
+    CIREBONESE, kept / in:
+      synthetic/raw                      894 / 2,196,290   0.04%
+      synthetic/filtered_heuristic       630 / 1,585,294   0.04%
+      synthetic_clean/clean_v1           494 / 1,544,286   0.03%
+      3lang cirebonese bt-80          24,741 /   299,071   8.3%
+      3lang cirebonese valid-50       20,366 /   187,433  10.9%
+      combined_705k                   36,071 /   490,291   7.4%
+      id_cbn_127k                      3,901 /    44,743   8.7%
+      jv_cbn_24k                       1,627 /    23,849   6.8%
+      su_cbn_28k                       1,485 /    28,551   5.2%
+      filtered_1k_short_nowiki           506 /     1,714  29.5%
+    894 rows out of 2.2 million is the definitive statement of F54: the shipped
+    synthetic Cirebonese corpus contains almost no Cirebonese.
+    Nothing below a 35% keep rate is written as a cleaned corpus. Taking the top
+    7% of a 7%-pure corpus does not yield 7% of a good corpus, it yields
+    whatever the scorer likes most -- a biased sample. Those subsets are written
+    only under --salvage and named _sdisc_salvage so they cannot be mistaken for
+    cleaned data.
+    CONSEQUENCE: Balinese keeps a large, verified synthetic pool. Cirebonese has
+    ~1.05M tokens of real text (cbn_train_disjoint) and must generate the rest
+    from scratch -- there is nothing to salvage and no parallel data to
+    scaffold with.
+
+- id: F59
+  status: established
+  claim: "The Cirebonese s_disc scorer was itself contaminated: its target corpus
+    included the eval set that F52 showed is mostly Indonesian."
+  where: autoresearch/exp/s_disc.py
+  detail: >
+    LANGS["cirebonese"]["target"] was [cbn_clean_v3_train, eval/cbn/ood_clean].
+    The second is 23% Cirebonese, so the scorer had been learning INDONESIAN
+    document frequencies as "Cirebonese" since the eval set was built.
+    Rebuilt with target = [cbn_train_disjoint] (100% pure, and disjoint from the
+    new eval floor so weights are not fitted on what the scorer is judged on).
+    SCORER_VERSION 2026-09-02-sun+informal-screen -> 2026-09-03-clean-cbn-target.
+    Anchors re-measured, real_target now on the HELD-OUT floor:
+      real_target   +1.7500 -> +1.4956     javanese   -0.1996 -> -0.1445
+      indonesian    -0.4554 -> -1.7122     sundanese  -1.6300 -> -2.1667
+      balinese      +0.7939 -> +0.4460
+    The Indonesian anchor moving 1.26 points DOWN is the contamination made
+    visible: the old scorer rated Indonesian far too generously. Bias direction
+    matters -- it inflated scores for Indonesian-like text, so every rejection
+    made under the old scorer was CONSERVATIVE and stands. Acceptances under it
+    do not.
+    Circularity is small: the weight corpus scores +1.6053 against +1.4956 on
+    held-out data, a 0.11 gap, so the scorer generalises.
+
+- id: F60
+  status: established
+  claim: "s_disc is not a register detector -- the krama/ngoko confound is ruled
+    out -- but the binary keep/discard verdict on cbn parallel data was wrong."
+  where: research/language_purity.json
+  detail: >
+    THE CONFOUND, raised because Cirebonese has its own krama register sharing
+    forms (saged, ingkang, utawi, punika) with Javanese, so "it reads as Javanese
+    krama" could have been a register artifact rather than a language finding.
+    Test: split ONE known-Cirebonese corpus by krama density and score both
+    halves.
+      known cbn, ngoko quartile   krama/1k  0.00   s_disc +1.37   93.9% pure
+      known cbn, krama quartile   krama/1k 51.36   s_disc +1.58   98.1% pure
+      known jav, ngoko quartile   krama/1k  0.00   s_disc -0.25    0.7% pure
+      known jav, krama quartile   krama/1k 35.77   s_disc +0.03    9.5% pure
+    Cirebonese krama scores HIGHER than Cirebonese ngoko. Register is not what
+    the score is measuring, so the confound is dead.
+    INDEPENDENT INSTRUMENT. Cerbon-Dermayu forms (maning, priben, sekien, lamon,
+    kuen, isun, bae, beli) against standard Javanese counterparts (maneh, piye,
+    saiki, yen, wae, ngendi, banjur, kowe), per 1000 tokens:
+      real cirebonese   cbn 10.92  jav  0.65   ratio 16.71
+      real javanese     cbn  0.13  jav 11.13   ratio  0.01
+    WHERE I WAS WRONG. Thresholding each corpus wholesale and calling everything
+    under 35% "unsalvageable" threw away a real signal. Slicing by threshold set
+    from the false-positive rate against known Javanese, and checking the
+    survivors with markers:
+      3lang cbn bt80  top 2.0% (T=+1.08)  cbn 2.23  jav 0.56  ratio 4.00
+                      top 6.8% (T=+0.72)  cbn 0.74  jav 0.46  ratio 1.60
+      combined_705k   top 1.1% (T=+1.08)  cbn 3.88  jav 1.29  ratio 3.00
+    Marker ratio degrades monotonically as the threshold loosens, which is what
+    a meaningful ordering looks like: the top slice really is the most
+    Cirebonese. These corpora have a small genuine Cirebonese core.
+    WHERE I WAS RIGHT, and it survives the fairer instrument. The shipped
+    synthetic corpus has no such core: at the loosest tier (T=+0.38) only 0.8%
+    survives and that slice measures cbn 0.43 / jav 10.25, ratio 0.04 --
+    statistically indistinguishable from real Javanese at 0.01.
+    CAVEAT on id_cbn_127k and jv_cbn_24k: both are krama-saturated (62-66
+    krama/1k against 15 in real Cirebonese), and the marker lists are ngoko
+    forms, so the marker test is UNINFORMATIVE for them. Their rejection rests
+    on s_disc alone and is weaker evidence than for the synthetic corpus.
+
+- id: F61
+  status: established
+  claim: "Neither available generator can write Cirebonese. Both fail the pilot
+    gate, and each fails in a different way."
+  where: dataset/synthetic_raw/pilot_cbn_{sealion,qwen4b}
+  detail: >
+    2,000 prompts each, identical bundle (cirebonese_p0_r2 -- lexicon + 2 real
+    Cirebonese passages, no parallel arm per F53), 0 errors either side.
+    Scored under 2026-09-03-clean-cbn-target; thresholds set by false-positive
+    rate against known Javanese.
+      model            n     median  FPR5%  FPR10%  cbn/1k  jav/1k  ratio
+      Gemma-SEA-LION 2000    +0.037   0.8%    4.5%    0.11    7.90   0.01
+      Qwen3-4B       2000    -0.121   0.8%    3.0%    1.11    1.81   0.61
+      REAL cirebonese 400    +1.496  85.8%   97.0%   10.92    0.65  16.71
+      REAL javanese  3000    -0.145   5.0%   10.0%    0.13   10.39   0.01
+    THE DAMNING LINE: both models' pass rates (4.5% and 3.0%) are BELOW raw
+    Javanese's 10.0%. Their output is less Cirebonese-like than actual Javanese
+    text, so generating a corpus and filtering it would select a biased slice
+    that is worse than simply using Javanese as neighbour data.
+    SEA-LION writes fluent, coherent, well-formed JAVANESE -- marker ratio 0.01,
+    identical to real Javanese, and it does this DESPITE two real Cirebonese
+    passages in every prompt. Reading confirms it: "ana ... sing ... ora mung
+    ... nanging uga ... wis suwe ... ing kono" is standard Javanese ngoko, and
+    some output drifts into Sundanese ("Wilujeng rawuh ka ... urang kudu ...
+    hiji ... Ieu").
+    Qwen3-4B fails differently and more interestingly: marker ratio 0.61 is 60x
+    SEA-LION's, so it HAS some Cirebonese lexical representation, but fluency is
+    visibly degraded -- invented morphology and semantically loose text in
+    roughly half of a random sample of 8. The degenerate detector does NOT catch
+    this (97.3% "ok"); it measures repetition and token length, not coherence,
+    so this rests on reading rather than on an instrument.
+    CONSEQUENCE: do not spend the ~6 GPU-hours on a scale run. This reproduces
+    F54's mechanism live with a corrected scorer and a clean prompt, which means
+    F54 was a property of the MODELS, not of the old pipeline, and scale cannot
+    fix it.
+    WORTH TRYING NEXT: Qwen3.8-27B is staged on taco. The 4B showed the right
+    KIND of signal, just too weak, so model size is the one untested lever that
+    could plausibly move it.
+
+- id: F62
+  status: established
+  claim: "Between the two available generators Qwen3-4B wins, and the ranking
+    INVERTS once you look at what survives the filter rather than the raw score."
+  where: dataset/synthetic_raw/pilot_cbn_{sealion,qwen4b}
+  detail: >
+    On raw s_disc pass rate SEA-LION looks better -- 4.5% vs 3.0% at the
+    10%-Javanese-FPR threshold. Applying the production filter (degenerate gate,
+    then language gate) and measuring the SURVIVORS with the independent
+    Cerbon-Dermayu marker test reverses it:
+      model            kept        cbn/1k  jav/1k   ratio   chars
+      Gemma-SEA-LION   91 (4.5%)     0.19    3.39    0.06  37,620
+      Qwen3-4B         49 (2.5%)     4.48    2.04    2.20  16,684
+      real cirebonese     --        10.92    0.65   16.71
+      real javanese       --         0.13   10.39    0.01
+    SEA-LION's survivors are still Javanese (0.06, against real Javanese's
+    0.01). Qwen3-4B's survivors land at 2.20 -- the only output of the two on
+    the Cirebonese side of the line. Half the yield, ~37x the marker ratio.
+    WHY THE TWO INSTRUMENTS DISAGREE, and it matters for how the scorer is used:
+    s_disc is 15,546 weighted lexicon entries, so fluent Javanese sharing much
+    of that lexicon can score respectably; the marker test is 15 forms chosen
+    precisely because Cirebonese and Javanese differ on them. When the two
+    disagree, the narrow discriminative test is the one to trust, because the
+    broad one was never validated against a FLUENT near-neighbour.
+    Volume of the wrong language is worth nothing, so the decision is Qwen3-4B.
+    Both still fail the absolute gate (F61) -- this ranks two failures.
+
+- id: F63
+  status: established
+  claim: "For a language absent from pretraining, a NEWER and BIGGER generator is
+    WORSE, not better: capability buys fluent neighbour-language output."
+  where: autoresearch/experiments/results/cbn_pilots.json
+  detail: >
+    Identical bundle, 2,000 prompts, 0 errors, same scorer and thresholds.
+    Post-filter Cerbon-Dermayu marker ratio is the outcome measure (F62).
+      pilot            raw10%  kept  cbn/1k  jav/1k  RATIO
+      real cirebonese     --     --   10.92    0.65  16.71
+      Qwen3-4B           3.0%    49    4.48    2.04   2.20
+      Gemma-SEA-LION     4.5%    91    0.19    3.39   0.06
+      Qwen3.5-9B         4.8%    91    0.17    5.98   0.03
+      real javanese       --     --    0.13   10.39   0.01
+    Qwen3.5-9B is 2.25x the parameters, a generation newer, and advertises
+    expanded coverage to 201 languages and dialects. It scores the BEST raw
+    s_disc pass rate (4.8%) and the WORST marker ratio (0.03) -- within a
+    factor of 3 of real Javanese. It writes more fluent, more confident text in
+    the wrong language.
+    COPYING RULED OUT, which was the obvious confound for Qwen3-4B's lead:
+    mean 5-gram overlap between output and the real Cirebonese passages in its
+    own prompt is 0.0008, and 0.1% of documents exceed 10% overlap. All three
+    models are at the same floor. Qwen3-4B's Cirebonese markers are generated,
+    not regurgitated.
+    INTERPRETATION: the smallest, weakest model has the least confident
+    Javanese prior to fall back on, so it stays closer to whatever thin
+    Cirebonese representation it has. Capability and target-language fidelity
+    are anti-correlated here. Model scale is therefore NOT the lever, which
+    kills the obvious next move of reaching for something bigger.
+    PRE-COMMITTED PREDICTION for the matched-size Qwen3.5-4B control now
+    running: if it lands near 0.03 the loss is a GENERATION effect (3.5 traded
+    away whatever Cirebonese-adjacent representation Qwen3 had); if near 2.20
+    it is a SIZE effect. This distinguishes the two and is recorded before the
+    result is known.
+
+- id: F64
+  status: established
+  claim: "The matched-size control resolves F63: the loss is mostly a GENERATION
+    effect, with a smaller size effect on top. And s_disc alone would have
+    picked the second-worst model."
+  where: autoresearch/experiments/results/cbn_pilots.json
+  detail: >
+    Full four-way, identical bundle, 2,000 prompts each.
+      pilot            median   ok%  raw10%  kept  cbn/1k  jav/1k  RATIO
+      real cirebonese     --     --     --     --   10.92    0.65  16.71
+      Qwen3-4B         -0.121  97.3%   3.0%    49    4.48    2.04   2.20
+      Qwen3.5-4B       +0.238  90.8%  14.2%   229    0.61    4.51   0.14
+      Gemma-SEA-LION   +0.037  99.5%   4.5%    91    0.19    3.39   0.06
+      Qwen3.5-9B       +0.041  99.2%   4.8%    91    0.17    5.98   0.03
+      real javanese       --     --     --     --    0.13   10.39   0.01
+    PREDICTION OUTCOME, pre-committed in F63: 0.14 sits 4.7x above the 9B's
+    0.03 and 16x below Qwen3-4B's 2.20, so it is far closer to the
+    generation-effect pole. PARTIALLY CONFIRMED, and both effects are real:
+    Qwen3.5 lost most of what Qwen3-4B had at matched size (2.20 -> 0.14,
+    generation), and within Qwen3.5 the smaller model retains more than the
+    larger (0.14 vs 0.03, size). The generation effect is the bigger term.
+    THE SHARPEST DEMONSTRATION YET THAT s_disc MUST NOT BE USED ALONE:
+    Qwen3.5-4B has the best median (+0.238) and by far the best raw pass rate
+    (14.2%, three times any other model), and it is second-WORST on the
+    discriminative marker test (0.14). Selecting a generator on s_disc would
+    have picked it over Qwen3-4B, which is 16x better on the instrument that
+    distinguishes the two languages. It also has the worst text quality of the
+    four (90.8% vs 97-99%), so its high pass rate partly reflects degraded text
+    that the lexicon score does not penalise.
+    VERDICT UNCHANGED AND NOW WELL SEPARATED: Qwen3-4B, at 2.20 against 0.14 for
+    the next best. Nothing available beats it, bigger does not help, and newer
+    actively hurts. It still fails the absolute gate (F61) -- 2.5% survival and
+    2.20 against real Cirebonese's 16.71 -- so this ranks four failures and
+    names the least bad.
+
+- id: F65
+  status: established
+  claim: "The Cirebonese recipe that works: Tier B parallel pairs plus a register
+    instruction with NO word list. Naming the words games the gate."
+  where: autoresearch/experiments/results/cbn_pilots.json
+  detail: >
+    Three prompts, Qwen3-4B, 2,000 prompts each. HELD markers never appear in
+    any prompt; STEER markers appear only in the strong variant.
+      prompt                     ok%   kept  held/1k  jav/1k  steer/1k
+      real cirebonese             --     --     3.65    0.65     12.82
+      baseline p0_r2            97.3%    49     0.00    2.04      4.48
+      + parallel + word list    98.5%   349     0.15    0.70     65.16
+      + parallel + register     99.0%   117     0.00    0.42     10.26
+    THE WORD LIST GAMES ITS OWN FILTER, which the held-out split was built to
+    catch and did. Stuffed steer forms reach 65.16 per 1k against a natural
+    12.82 -- 5x the rate a real writer uses them -- and 4 of the 7 carry high
+    POSITIVE s_disc weight (maning +4.957, lamon +5.006, teng +5.205,
+    bae +3.392). Prompting them raises the score, which passes the gate, which
+    registers as yield. The 349 is partly self-inflicted. Reading confirms it:
+    forms land in wrong syntactic positions ("Bank niki sekien nanggah nanggah",
+    "Bae tedhak awal pindah"), and "meneh" -- the Javanese form it was told to
+    avoid -- still appears.
+    THE REGISTER-ONLY VARIANT WINS OUTRIGHT, dominating the baseline at every
+    tier on both axes at once:
+      tier      mild yield / jav/1k     baseline yield / jav/1k
+      fpr10        5.9%  /  0.42           2.5%  /  2.04
+      fpr20       20.2%  /  1.23          10.0%  /  2.75
+      T>=0        52.3%  /  1.43          36.4%  /  2.46
+      ungated     99.0%  /  1.50          97.4%  /  1.82
+    It also has the best text quality of the three (99.0%) and puts steer forms
+    at 10.26 against a natural 12.82 -- no stuffing. Its gain is attributable to
+    the Tier B parallel arm and the register framing, neither of which touches
+    the scoring lexicon.
+    HELD-OUT MARKERS STAY AT 0.00 for both honest variants. No prompt lever
+    tested makes the model produce Cirebonese-exclusive vocabulary it does not
+    have. What the recipe buys is the SUPPRESSION of Javanese (2.04 -> 0.42,
+    4.9x) rather than the ACQUISITION of Cirebonese, and that distinction should
+    survive into how the corpus is described.
+
+- id: F66
+  status: established
+  claim: "RETRACTION. The 'held-out markers stay at exactly 0.00' result was
+    underpowered, not a finding. Held-out Cirebonese markers are present."
+  where: dataset/synthetic_raw/cbn_25M
+  detail: >
+    F65 reported that no prompt lever makes the generator produce
+    Cirebonese-exclusive vocabulary, held-out marker rate 0.00 across variants,
+    and concluded the recipe SUPPRESSES Javanese without ACQUIRING Cirebonese.
+    The suppression half stands. The acquisition half does not.
+    THE ERROR: 0.00 was computed on the FPR10-KEPT subset -- 49 to 349 documents
+    depending on the arm. Only 0.59% of generated documents contain any held-out
+    marker at all, so at 117 kept documents the expected count is 0.7. Zero was
+    the expected observation whether or not the effect existed. The statistic
+    had no power at that sample size and should never have carried a conclusion.
+    MEASURED PROPERLY on 9,991 production documents from the same recipe:
+      slice          n      held/1k  jav/1k  ratio
+      first 2000   2000        0.08    1.29   0.06
+      mid 2000     2000        0.22    1.61   0.14
+      last 2000    2000        0.27    1.67   0.16
+      random 2000  2000        0.15    1.73   0.08
+      ALL          9991        0.18    1.53   0.11
+      FPR10-kept    566        0.54    1.67   0.33
+      real cbn      400        3.65    0.65   5.58
+      real javanese 2408       0.02   10.98   0.00
+    So the corpus carries held-out Cirebonese vocabulary at 5% of the real rate
+    ungated and 15% after the gate, against real Javanese's 0.02. Small, but
+    not zero, and clearly above the Javanese floor.
+    THE GATE ALSO WORKS AS INTENDED, which the earlier framing could not show:
+    filtering raises held-out markers 0.18 -> 0.54 (3x) while Javanese markers
+    stay flat at 1.53 -> 1.67, so the ratio improves 0.11 -> 0.33. It is
+    concentrating target-language content rather than just cutting volume.
+    LESSON: report rare-event rates on the full corpus, not on a filtered
+    subset, and state the expected count before reading a zero as absence.
+
+- id: F67
+  status: established
+  claim: "CPT on 2.9M tokens cuts Qwen3-4B's Cirebonese perplexity from 32.6 to
+    8.2 in one epoch, and it generalises rather than memorises."
+  where: models/Qwen3-4B-cbn-lora/checkpoint-174
+  detail: >
+    LoRA r32 over all seven projections, 66.1M trainable of 4.09B (1.6%), bf16,
+    lr 1e-4 cosine, effective batch 16, seq 1024. Data: Tier A
+    (cbn_train_disjoint) + Tier B (cbn_tierB) = 12,677 rows packed to 2,839
+    blocks = 2.91M tokens. Single RTX 4060 Ti, ~12 GB steady.
+      base eval   loss 3.4855   ppl 32.64
+      epoch 1     loss 2.1062   ppl  8.22
+      epoch 2     loss 1.9307   ppl  6.89
+      epoch 3     loss 1.9042   ppl  6.71     -> 79.4% perplexity reduction
+    Monotonic across all three epochs and flattening, so it converged rather
+    than being stopped early or diverging.
+    NOT MEMORISATION: at epoch 1 the final training loss is 2.2129 against a
+    held-out eval loss of 2.1062 -- eval BELOW train, and it stays below through
+    epoch 3. With 66M trainable parameters
+    against 2.91M tokens the obvious worry was fitting the corpus; the ordering
+    says the opposite.
+    CONTEXT FOR WHY THIS MATTERS: every generator tested writes Javanese because
+    none has Cirebonese exposure (F61-F64), and no prompt lever fixes it -- the
+    best recipe suppresses Javanese but only reaches 5-15% of real Cirebonese
+    held-out marker density (F65, corrected by F66). This is the first evidence
+    that the language can be put INTO a generator cheaply: under 3M tokens and
+    about an hour of consumer GPU time for a 4x perplexity improvement.
+    STILL UNTESTED, and it is the claim that actually matters: perplexity on
+    real Cirebonese is not the same as GENERATING Cirebonese. Six instruments
+    have failed the matched-outcome test in this programme. The tuned model must
+    run the same 2,000-prompt pilot and be scored on held-out markers against
+    the base model's 0.18 per 1k and real Cirebonese's 3.65 before any claim is
+    made about generation quality.
+
+- id: F68
+  status: established
+  claim: "A default eval batch size can turn a 3-hour training run into a
+    45-hour one without raising an error."
+  where: src/scaleres/training/cpt_lora.py
+  detail: >
+    HuggingFace defaults per_device_eval_batch_size to 8. Setting the TRAIN
+    batch to 1 for a 16GB card and leaving the eval batch alone is the easy
+    version of this mistake, and it is the one I made.
+    The epoch-1 eval pass allocated a block large enough to fragment the caching
+    allocator permanently. VRAM then sat at 16,032 of 16,380 MiB and PyTorch
+    degraded into repeatedly freeing and re-allocating cached blocks instead of
+    raising OOM. Nothing failed, so nothing was reported -- only the tqdm ETA
+    gave it away, quietly moving from 2.6 hours to 45.
+    Measured on the same machine at the same step, before and after
+    PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True plus --eval-batch 2:
+      step rate   7.7 min/it  ->  15.0 s/it     (31x)
+      eval pass       442 s   ->      23 s      (19x)
+      VRAM          15.7 GB   ->    12.0 GB
+    Resuming from checkpoint-174 cost nothing: base eval reproduced at 3.4855
+    against 3.4852, so epoch 1 was preserved exactly.
+    DIAGNOSTIC THAT SETTLED IT: vmstat showed si/so at zero, so it was not host
+    swapping, and GPU temperature was 56C, so it was not thermal throttling.
+    Those two checks distinguish allocator thrash from the two things it is
+    usually mistaken for.
+
+- id: F69
+  status: established
+  claim: "CPT on 2.9M tokens turns the generator around: usable Cirebonese
+    output goes from 8.3k to 216.7k tokens per 2,000 prompts, a 26x increase."
+  where: dataset/synthetic_raw/pilot_cbn_tuned{,_rp}
+  detail: >
+    Same 2,000 prompts, same llama.cpp client, same sampling. Only the weights
+    differ, and for the third arm a repetition penalty. Rates on the FULL
+    corpus, not the gated subset (F66).
+      corpus                     n     ok%   held/1k  jav/1k  ratio
+      real cirebonese          400      --      3.65    0.65   5.58
+      base Qwen3-4B           1999   99.0%      0.05    1.50   0.04
+      tuned                   1981   72.9%      0.79    0.36   2.22
+      tuned + repeat_penalty  1983   93.0%      0.69    0.48   1.44
+      real javanese           2408      --      0.02   10.98   0.00
+    Usable output after the degenerate gate and the fpr10 language gate:
+      base       117 docs    8.3k tokens   5.9% of raw
+      tuned+rp  1406 docs  216.7k tokens  70.9% of raw
+    THIS IS WHAT NO PROMPT LEVER COULD DO. Every prompt variant only suppressed
+    Javanese; held-out markers -- vocabulary never shown to the model -- went
+    0.05 -> 0.79, 16x, while Javanese fell 1.50 -> 0.36. The model is producing
+    Cirebonese it was not prompted with.
+    THE REPETITION COST AND ITS FIX. Fine-tuning on a small corpus made the
+    model loop: quality fell 99.0% -> 72.9%, and 365 of 532 failures ran to the
+    512-token cap rather than stopping (mean 1148 chars against 457 for passing
+    docs) -- "Iku kersa nyukani sapa-sapa sing olih kersa nyukani gegep" four
+    times over. The sampling payload had no repetition penalty, carried over
+    from a base model that did not need one. repeat_penalty 1.1 recovers quality
+    to 93.0% and raises usable yield 1002 -> 1406 documents.
+    THE TRADE IT MAKES, which the tier experiment should settle rather than a
+    guess: the penalty costs marker ratio (2.22 -> 1.44) and buys quality
+    (72.9% -> 93.0%) and volume. Both corpora are worth generating.
+    PROJECTED TO THE 25M PRODUCTION SCALE: base recipe yields ~1.5M usable
+    tokens at ratio 0.04; the tuned recipe yields ~17.7M at ratio 1.44. The run
+    currently on taco is therefore the BASELINE arm, not the product.
+
+- id: F70
+  status: superseded-by-F72
+  claim: "Synthetic data does NOT keep paying with scale. The Balinese curve
+    peaks at or below 0.47 synthetic tokens per real token and degrades
+    monotonically after that."
+  where: models/S113-ban-*, autoresearch/experiments/results
+  detail: >
+    Four nested cells, only synthetic QUANTITY varies -- same 100M corpus, same
+    prefix ordering so each budget contains the smaller ones, same real half
+    (14.35M tokens), same base, tokenizer, hyperparameters and eval set
+    (dataset/eval/ban/nusax_ood_clean, verified-unseen).
+      synth   ratio   steps   OOD loss    OOD ppl
+      none      --      --      5.4186      225.6   (S1.9 base, no CPT)
+      6.7M    0.47:1    613     5.2463      189.9   <- best
+      25M     1.74:1   1056     5.2608      192.6
+      50M     3.48:1   1648     5.3134      203.0
+      93M     6.48:1   2678     5.3236      205.1
+    Every cell still beats no-CPT, so synthetic data helps. But MORE of it is
+    worse than a little: 6.7M -> 93M costs 15 perplexity points while adding
+    86M tokens and 4.4x the training steps. The 14x increase in synthetic data
+    gives back a third of the gain the first 6.7M bought.
+    THE CURVE HAS NO MEASURED PEAK. 6.7M is the smallest budget tested and it
+    is the best, so the optimum is AT OR BELOW 0.47 synthetic tokens per real
+    token -- the true optimum may be lower still and this experiment cannot
+    locate it. Saying "the optimum is 6.7M" would overclaim; the finding is a
+    monotonic decline from the smallest point measured.
+    VERIFIED NOT AN ARTIFACT of truncated training: steps scale 613 -> 2678 with
+    the budget and runtime 1965s -> 7869s, so the larger cells really did
+    consume their data. Step counts run 12-18% below the estimate from
+    chars/3.99, and the gap grows with the synthetic fraction -- synthetic text
+    has a different characters-per-token ratio than the real corpus that
+    constant was measured on, which is worth fixing before any token budget is
+    quoted precisely.
+    CONSEQUENCE FOR THE PROGRAMME: the headline question was whether generating
+    more synthetic data keeps helping. It does not. A 100M-token generation run
+    is not 15x more useful than a 6.7M one -- it is worse, and the effort is
+    better spent on the mixture ratio than on volume. This also reframes the
+    Cirebonese target: 25M tokens against 1.05M real is a ratio of 24:1, far
+    beyond where Balinese already degrades.
+
+- id: F71
+  status: established
+  claim: "The scaling failure is lexical dilution, not repetition. Synthetic
+    Balinese is vocabulary-poor, so scaling it starves the mixture of the real
+    tokens that carry new words."
+  where: dataset/synthetic_clean/ban_100M_real2
+  detail: >
+    Diversity was the obvious suspect and the obvious form of it is WRONG. The
+    corpus is not repetitive: at matched token counts it produces MORE novel
+    5-grams per token than real Balinese (0.875 vs 0.700 at 4M tokens), and
+    prompt reuse across the two generation passes is only 1.6% with the paired
+    outputs differing (median 5-gram Jaccard 0.114). Exact duplicates were 46 in
+    905,602 documents.
+    THE DEFECT IS LEXICAL. Type-token ratio runs ~30% below real at every
+    budget (0.0624 vs 0.0900 at 4M). The generator recombines a smaller
+    vocabulary in more novel ways -- fluent, non-repetitive, and lexically thin.
+    THE MEASUREMENT THAT CONNECTS IT TO THE RESULT is coverage of the OOD eval
+    set's 3,457 word types, since OOD perplexity is dominated by words the model
+    has not seen:
+      tokens    synthetic coverage    real coverage
+        1M              57.2%             74.5%
+        4M              67.3%             85.0%
+        8M              72.2%             88.1%
+    Synthetic needs more than 8M tokens to reach the coverage real reaches at
+    1M. That is an exchange rate of roughly one real token per eight synthetic
+    ones for vocabulary, and it is the same direction as the 42x figure measured
+    earlier by a different route.
+    MECHANISM, and it explains the curve exactly. The real half is FIXED at
+    14.35M, so scaling synthetic drops the real share of the mixture:
+      synth 6.7M -> real 68.2% of tokens -> OOD ppl 189.9
+      synth  25M -> real 36.5%           -> 192.6
+      synth  50M -> real 22.3%           -> 203.0
+      synth  93M -> real 13.4%           -> 205.1
+    Perplexity tracks the real fraction, not the synthetic volume. More
+    synthetic data does not add much vocabulary and does dilute the source that
+    would have.
+    SO IT IS NOT AN ANOMALY, and it predicts when earlier arms would have
+    scaled fine: any regime where the real fraction stayed high, or any eval
+    that is in-distribution rather than OOD, would not show this.
+    TESTABLE CONSEQUENCE: the fix is the MIXTURE, not the volume. Holding the
+    real fraction near 68% while scaling both halves -- by upsampling real
+    rather than generating less synthetic -- should keep the gain. That is one
+    cheap experiment and it has not been run.
+
+- id: F72
+  status: established
+  claim: "CORRECTION to F70. Its curve was confounded by training duration. At
+    matched steps the dilution account (F71) holds, but upsampling real does not
+    rescue it -- repeated real is not equivalent to fresh real."
+  where: models/S113-ban-*, models/S114-ban-upmix-*
+  detail: >
+    F70 compared final eval across runs of very different lengths (613 to 2678
+    steps). Two things that invalidates were only visible on re-analysis:
+    (1) EVERY run's eval loss rises monotonically from its FIRST measurement at
+    step 500, so all of them are past their optimum by the time they finish, and
+    a longer run is simply further past it; (2) early stopping fired on two
+    upmix cells (1500 of 1870 and 1500 of 3123 steps), so their reported numbers
+    are not one-epoch numbers at all.
+    AT MATCHED STEPS (the step-500 eval, where every run has seen the same
+    16.4M tokens and only the MIXTURE differs):
+      total   F70 arm (real fixed)   upmix arm (68% real)
+       21M          189.6                  188.0
+      ~40M          198.0                  194.1
+       64M          218.7                  204.3
+      107M          227.6                  211.5
+      BASE (no CPT) 225.6
+    So F71's dilution account SURVIVES the controlled comparison: at every size,
+    holding the real fraction at 68% beats letting it fall to 13-22%, by 4 to 16
+    perplexity points. Letting real fall to 13.4% is the only cell that ends up
+    WORSE than not doing CPT at all.
+    BUT THE FIX DOES NOT WORK, which is the part I predicted wrongly. Holding
+    the fraction by REPEATING real still degrades with scale: 188.0 -> 211.5
+    across the upmix arm. Repetition is not a substitute for fresh real text.
+    At step 500 the 21M cell draws its 11.2M real tokens from 14.35M unique;
+    the 107M cell draws the same 11.2M from a 5.07x-repeated pool, so it sees
+    far fewer distinct real tokens for the same compute.
+    UNIFYING READING: what predicts OOD perplexity is the number of UNIQUE REAL
+    tokens seen. Synthetic tokens dilute it and repeated real tokens do not
+    replenish it, which is why both arms decline and why the higher-real-fraction
+    arm declines more slowly.
+    QUANTIFIED. Estimating distinct real tokens seen by step 500 -- every run
+    consumes 16.4M tokens there, of which a fraction f is real, drawn from a
+    pool where each unique token appears k times -- gives:
+      cell        real%   real seen   repeats   uniq real   ppl@500
+      F70   21M   68.2%     11.17M      1.00      11.17M     189.6
+      upmix 21M   67.9%     11.12M      0.99      11.22M     188.0
+      F70   39M   36.5%      5.98M      1.00       5.98M     198.0
+      upmix 42M   67.9%     11.12M      1.94       9.02M     194.1
+      F70   64M   22.3%      3.65M      1.00       3.65M     218.7
+      upmix 64M   68.2%     11.17M      3.03       8.52M     204.3
+      F70  107M   13.4%      2.20M      1.00       2.20M     227.6
+      upmix107M   68.2%     11.17M      5.11       8.18M     211.5
+    Correlation with ppl@500: unique real seen -0.892, corpus size +0.880,
+    real fraction -0.751. Unique-real is the best single predictor, and the
+    DISCRIMINATING comparison is the pair of arms at matched corpus size, where
+    corpus size is held constant by construction: at 64M, 3.65M unique real ->
+    218.7 against 8.52M -> 204.3; at 107M, 2.20M -> 227.6 against 8.18M ->
+    211.5. Higher unique-real wins both times.
+    CAVEAT: n=8, observational, and corpus size correlates almost as strongly
+    because the two move together across most cells. The matched-size pairs are
+    what separate them, and there are only two such pairs. This is the
+    best-supported account, not a demonstrated mechanism.
+    METHOD NOTE, and it is the reusable lesson: comparing final eval across runs
+    of different lengths measures duration, not the variable of interest. Any
+    future curve over corpus size must compare at matched steps, and must
+    disable early stopping or report that it fired.
+
+- id: F73
+  status: established
+  claim: "Fine-tuned SEA-LION beats fine-tuned Qwen for Cirebonese generation,
+    and wins despite a handicap. The regional-pretraining hypothesis holds."
+  where: dataset/synthetic_raw/pilot_cbn_{tuned_rp,sealion_tuned}
+  detail: >
+    Identical data (Tier A + Tier B, 2.91M tokens), identical LoRA config
+    (r32/alpha64, all projections, lr 1e-4, 3 epochs), identical 2,000-prompt
+    bundle, identical sampling with repeat_penalty 1.1. Rates on the full
+    corpus, not the gated subset (F66).
+      pilot                     n     ok%   kept  held/1k  jav/1k  RATIO
+      real cirebonese         400      --     --     3.65    0.65   5.58
+      base Qwen3-4B          1999   99.0%    117     0.00    0.42   0.00
+      tuned Qwen3-4B         1983   93.0%   1406     0.88    0.44   2.02
+      tuned Llama-SEA-LION   1220   93.0%   1044     1.77    0.65   2.74
+      real javanese          2408      --     --     0.02   10.98   0.00
+    SEA-LION doubles the held-out Cirebonese marker rate (1.77 vs 0.88) at the
+    same text quality, reaching 49% of the real-corpus rate against Qwen's 24%.
+    Its keep rate is also higher: 1044/1220 = 85.6% against 1406/1983 = 70.9%.
+    THE HANDICAP MAKES THE RESULT SAFE. SEA-LION trained at 4-bit NF4 and served
+    at q8_0 because a 9B does not fit a 16GB card otherwise; Qwen trained at
+    bf16 and served at f16. Quantisation costs quality, so the comparison was
+    biased AGAINST SEA-LION and it won anyway. The matched qwen-4bit control
+    that would have been needed had SEA-LION lost is therefore unnecessary.
+    PERPLEXITY IS NOT THE EVIDENCE and must not be quoted as such: SEA-LION went
+    22.7 -> 5.1 and Qwen 32.6 -> 6.71, but the two use different tokenizers and
+    those numbers live on different scales. Only the generation pilot compares.
+    WHY IT CONTRADICTS F63, which is the interesting part. Zero-shot, stronger
+    regional priors made things WORSE -- SEA-LION was the most fluent and the
+    most Javanese of the four base models. After CPT it is the best. Zero-shot
+    behaviour and adaptability are different properties, and ranking base models
+    on zero-shot output would have picked exactly the wrong starting point.
+    REMAINING CONFOUND: size, 8B against 4B. No SEA-LION exists at 4B in an
+    architecture this transformers version supports, so this cannot be removed
+    here.
+
+- id: F74a
+  status: superseded
+  superseded-by: F74
+  claim: "For Cirebonese, synthetic data does not help at any filter level -- it
+    HURTS. Real-only beats every mixture, and the tiers are indistinguishable
+    from each other."
+  where: models/S116-cbnq-*
+  detail: >
+    Tuned-Qwen 25M corpus, cut into four tiers, each mixed to an IDENTICAL
+    budget (1.05M real + 2.0M synthetic) so only filter level varies. Five
+    cells x 3 seeds, eval every 20 steps, early stopping off, base
+    Cirebonese-SmallLM-JavMix10x, eval on the clean disjoint floor
+    (ood_clean_v2, 400 docs).
+    OOD perplexity at matched steps, mean +- sd over 3 seeds:
+      cell        step 20        step 40        step 60
+      realonly   126.4+-0.3     116.7+-0.8     113.1+-0.3
+      fpr5       142.9+-1.5     135.3+-0.5     130.9+-1.2
+      fpr10      143.0+-2.2     135.1+-0.5     129.8+-1.8
+      fpr20      144.1+-1.6     136.2+-0.7     130.7+-1.2
+      ungated    142.1+-2.7     135.4+-2.6     129.7+-1.6
+    Best over each run, mean over seeds: realonly 113.10+-0.30, fpr5
+    116.36+-0.91, fpr10 116.97+-0.44, fpr20 117.34+-0.53, ungated 117.29+-0.74.
+    TWO SEPARATE RESULTS. (1) Real-only wins by ~17 ppl at every matched step,
+    and its best still beats every mixture's best even though the mixtures run
+    175 steps to its 68 -- so the mixtures never catch up given MORE compute.
+    (2) The four tiers span 1.0 ppl with seed sd of 0.44-0.91, i.e. filter level
+    makes no difference that three seeds can detect. All that filtering achieves
+    is a smaller corpus.
+    MECHANISM, and it is F72's: at matched steps a mixture cell has seen only a
+    third as many real tokens as the control, because real is a third of its
+    mixture. That is not a confound to correct away -- it IS the finding.
+    Diluting 1.05M unique real tokens with synthetic text costs more than the
+    synthetic text adds.
+    CONTRAST WITH BALINESE, which is what makes this informative rather than
+    just disappointing: there the same method HELPED, 225.6 -> 197 ppl. The
+    differences are 14.35M unique real tokens against 1.05M, and a generator
+    that knows the language (Balinese synthetic ~90% pure) against one that does
+    not even after CPT (Cirebonese held-out marker ratio 2.02 against a real
+    corpus 5.58).
+    SO THE PROGRAMME HAS ITS BOUNDARY: synthetic data pays when the generator
+    genuinely knows the target language and there is enough real text to anchor
+    the mixture. Cirebonese fails both conditions, and no amount of filtering
+    substitutes for either.
+    STILL OPEN: whether the SEA-LION corpus, whose held-out marker rate is twice
+    the tuned Qwen's, crosses the threshold. That run is generating now and is
+    the sharpest available test of whether generator quality alone can rescue
+    this.
+
+- id: F74
+  status: established
+  claim: "For Cirebonese, GENERATOR quality dominates and FILTER level barely
+    matters -- and no synthetic mixture beats real-only."
+  where: models/S116-cbn{q,sl}-*
+  detail: >
+    2 generators x 5 cells x 3 seeds = 30 runs. Every cell holds the SAME budget
+    (1.05M real + 2.0M synthetic) so only the tier varies, early stopping off,
+    eval every 20 steps. Base Cirebonese-SmallLM-JavMix10x, seq_len 512, eval on
+    the clean disjoint floor (ood_clean_v2).
+      arm                     best ppl (mean +- sd, 3 seeds)
+      REAL ONLY (control)          113.1 +- 0.3
+      SEA-LION fpr5                112.4 +- 0.2
+      SEA-LION fpr10               112.8 +- 0.7
+      SEA-LION fpr20               113.2 +- 0.1
+      SEA-LION ungated             113.2 +- 0.2
+      Qwen fpr5                    116.4 +- 0.9
+      Qwen fpr10                   117.0 +- 0.4
+      Qwen fpr20                   117.3 +- 0.5
+      Qwen ungated                 117.3 +- 0.7
+    GENERATOR EFFECT +4.1 ppl (Qwen 117.0 vs SEA-LION 112.9), about ten times
+    the typical seed sd of 0.4. Unambiguous.
+    TIER EFFECT 0.8-1.0 ppl of spread within each generator, roughly two seed
+    sds, with fpr5 nominally best in both. Real but small, and an order of
+    magnitude below the generator effect.
+    SYNTHETIC DOES NOT BEAT REAL-ONLY. Best mixture 112.9 against the control's
+    113.1 -- inside noise. And that parity is GENEROUS to the mixtures: "best
+    over run" selects a minimum, and the mixtures get ~9 eval points against the
+    control's 3 because they have 3x the data, so they have three times as many
+    chances to find a low value. Corrected for that, real-only is at least as
+    good as anything with synthetic in it.
+    THIS WAS PREDICTED IN ADVANCE from F72: unique real tokens dominate OOD
+    perplexity and Cirebonese has only 1.05M of them, so synthetic mostly
+    dilutes. The prediction was recorded before the runs.
+    PRACTICAL CONSEQUENCE: spend effort on the GENERATOR, not the filter. Going
+    from tuned Qwen to tuned SEA-LION buys 4.1 ppl; the strictest filter buys
+    under 1. And for a language this data-poor, synthetic data currently buys
+    nothing measurable at all over simply training on the real text.
+    SCOPE: one base model, one eval set of 400 documents, 3M-token budgets,
+    single epoch. It does not say synthetic data is useless for Cirebonese at
+    other scales or with a better generator -- SEA-LION already closed a 4 ppl
+    gap, so a stronger generator might yet cross the line.
+
+- id: F75
+  status: established
+  claim: "Gemma's tokenizer does not add BOS, and without a BOS at the head of
+    every packed block Gemma-SEA-LION scores WORSE THAN CHANCE on raw text.
+    Every Gemma-family CPT or perplexity number computed without it is void."
+  where: src/scaleres/training/cpt_lora.py, models/GemmaSL45-E2B-cbn-lora
+  detail: >
+    Found while setting up the Gemma-SEA-LION-v4.5-E2B arm of the Cirebonese
+    generator bake-off. The first CPT reported BASE eval loss 11.14 (ppl
+    68,728) where the matched Llama-SEA-LION-v3-8B run had reported 3.12
+    (ppl 22.7) on the SAME corpus.
+    THE NUMBER WAS WORSE THAN UNIFORM. The vocabulary is 262,144 tokens, so
+    chance is ln(262144) = 12.49. Measured across four corpora at seq 512:
+    Cirebonese 12.36, Balinese 13.05, Javanese 13.20, Indonesian 12.17 -- all
+    at or past chance, INCLUDING Indonesian, which this model writes fluently.
+    A model cannot be at chance on a language it speaks, so the defect had to
+    be in the harness, not the model.
+    RULED OUT FIRST, each by measurement: 4-bit quantisation (bf16 scored the
+    same, 10.02 vs 9.53); the loss function (manual shifted cross-entropy
+    reproduced the built-in loss exactly); the collator (identical loss with
+    and without it); attention implementation (eager 3.60 vs sdpa 3.57);
+    the fp32 norm cast (bit-identical either way).
+    THE CAUSE is that Gemma's tokenizer_config sets add_bos_token=False, so
+    `tok(text, add_special_tokens=True)` adds NOTHING. Its chat template
+    hard-codes <bos> instead. That is why chat-templated generation was fluent
+    Indonesian while raw-text continuation degenerated into a repeating loop --
+    two symptoms, one cause, and the fluent half is what hides it.
+    THE FIX is a BOS at the head of every packed BLOCK, not merely every
+    document, because packing splits documents across block boundaries:
+      corpus        no BOS    BOS per doc    BOS per block
+      Cirebonese     11.22        9.07           4.89
+      Balinese       13.05        8.86           5.42
+      Indonesian     12.17        6.36           6.10
+    Cirebonese ppl 74,836 -> 133. Single-sequence next-token accuracy goes from
+    0.000 to 0.609.
+    SCOPE: F73/F74 and every S116 number stand -- those runs predate per-block
+    BOS entirely, so their packing is unchanged whatever the tokenizer does.
+    CORRECTION, 2026-09-09: this finding first said "Llama and Qwen tokenizers
+    set add_bos_token=True and are unaffected". That is wrong as written.
+    Llama-SEA-LION exposes NO add_bos_token attribute at all, yet does prepend
+    128000. Gemma is the mirror image: attribute present and False, prepends
+    nothing. So the attribute is not the discriminator in either direction, and
+    an auto-rule reading it with a False default concluded the OPPOSITE of the
+    truth for Llama and switched per-block BOS on for a tokenizer that already
+    had one. cpt_lora now PROBES the tokenizer -- tokenise a string, check
+    whether ids[0] is the bos id -- and records the answer as
+    tokenizer_prepends_bos in the run manifest. The Llama Balinese CPT running
+    when this was found kept the wrong setting (double BOS at block starts,
+    benign, and matched to the Gemma Balinese run) rather than losing 2.5h to a
+    restart; its manifest records it.
+    GENERALISATION WORTH KEEPING: "worse than chance" is a stronger diagnostic
+    than "worse than expected". Chance is computable from the vocabulary size
+    alone, it needs no baseline run, and crossing it proves the harness is
+    broken rather than the model being weak. This is the fifth silent-failure
+    instrument bug in this programme (cf. F52, F57, F59, F65) and the first one
+    caught in minutes rather than weeks, purely because the number was checkable
+    against a floor.
+
+- id: F76
+  status: established
+  claim: "Platform limits for Gemma4-class models on this hardware, each of
+    which cost a failed run to learn and none of which announce themselves."
+  where: src/scaleres/training/cpt_lora.py, taco /root/venv-train
+  detail: >
+    Four constraints, recorded because every one of them failed SILENTLY or
+    with an error that named the wrong cause.
+    1. TURING HAS NO bf16 TENSOR CORES. On the 2080 Ti (sm_75), measured
+    43.4 TFLOPS fp16, 12.6 fp32, 7.2 bf16 -- bf16 is 6x slower than fp16 and
+    slower than fp32. torch.cuda.is_bf16_supported() returns TRUE there, because
+    bf16 runs; it just runs on an emulated path. The capability check
+    (>= (8,0)) is the real test and cpt_lora now selects on it. Shipping the
+    bf16 default to taco would have made every run 6x slow with nothing in the
+    logs to say so.
+    2. bitsandbytes DOES NOT QUANTISE EMBEDDINGS, and Gemma4-E2B carries a
+    per-layer input embedding table of 2.35B params (262k vocab x 256 x 35
+    layers) on top of the usual 403M one. So 4-bit loading still puts 5.5 GB of
+    fp16 embeddings on the card and the model sits at 6.7 GB before any
+    activation. It trains at seq 1024 on the 16 GB 4060 Ti and OOMs there on the
+    11 GB 2080 Ti; seq 512 fits.
+    3. peft's prepare_model_for_kbit_training UPCASTS EVERY UNQUANTISED
+    PARAMETER TO fp32, which for the above means asking for 11.07 GB on top of
+    the quantised weights. It fails as "CUDA driver error: device not ready /
+    Failed to create GPU mapping", which reads like a driver fault and is an
+    ordinary OOM. The upcast exists for the numerical stability of norms and
+    biases, all of which are 1-D; doing only those costs a few MB.
+    4. peft MATCHES target_modules ON THE BARE NAME, so the standard
+    q_proj/k_proj/... list adapts a multimodal checkpoint's audio and vision
+    towers too -- 148 modules on Gemma4-E2B (36 audio + 112 vision) that no
+    text-only batch can put a gradient through. Scope to model.language_model.
+    OPERATIONAL LESSON, separate from the above and more general: WAIT ON THE
+    CONSUMER-VISIBLE STATE, NOT ON A PRODUCER ARTEFACT. The pilot chain keyed on
+    adapter_model.safetensors, which the trainer writes BEFORE it exits, so the
+    pilot began loading 10 GB while the trainer still held 12 GB and was
+    OOM-killed with no traceback at all. The fix is to wait for free VRAM. This
+    is the same shape as the earlier "wait on the artefact, not the process
+    name" rule, one level down: an artefact appearing does not mean its producer
+    has finished.
+
+- id: F77
+  status: provisional
+  claim: "Decoding cannot fix F71's lexical thinness. Four sampler settings move
+    eval-vocabulary coverage by at most 1.9% of the real-vs-synthetic gap. But
+    frequency penalty cuts degenerate output 5x, which is a different and real
+    win."
+  where: dataset/synthetic_raw/sweep_ban, research/measure_lexical_diversity.py
+  detail: >
+    F71 established that synthetic Balinese underperforms because it is
+    lexically THIN, not repetitive. The cheap hypothesis was that the sampler
+    was truncating the tail, in which case decoding settings would fix it
+    without retraining anything. Four cells, same bundle, same prompts, same
+    per-prompt seed, 1.2M tokens each, only the sampler differing.
+    COVERAGE, at a matched 0.3M-word budget, on filtered text, as a paired
+    document-resampled delta against the production setting:
+      REAL                          0.3026   +0.1848 *
+      A_baseline (temp 0.9)         0.1194   --
+      B_temp115                     0.1205   +0.0027 [-0.0001,+0.0035]
+      C_tailminp (min_p .02)        0.1214   +0.0036 [+0.0010,+0.0042] *
+      D_freqpen (freq_pen 0.4)      0.1208   +0.0030 [-0.0004,+0.0034]
+    Only C separates from the control at all, and its gain is 1.9% of the gap
+    that matters. Filtering does not reorder the cells. THE SAMPLER IS NOT THE
+    BOTTLENECK; the generator's own lexical knowledge is.
+    THE PROMPT-SIDE LEVER IS ALSO CLOSED, and by a mechanical limit rather than
+    an experiment: lexicon_hints delivers a MEDIAN OF 1 gloss per prompt, and
+    raising max_hints from 10 to 30 moves the mean from 1.64 to 1.66 because
+    only 1.1% of prompts ever reach the cap. The binding constraint is
+    dictionary coverage -- 4.8% of Indonesian content tokens have an idn->bali
+    entry across 16,072 entries. Indonesian affixation is NOT the cause; naive
+    prefix/suffix stripping recovers 0.3 points more. Measured before spending
+    GPU time on a cell that could only have returned a null.
+    THE UNSOUGHT RESULT, which is the practically useful one. Filter keep rates:
+      A_baseline  96.2%   201 repetition rejects
+      B_temp115   96.9%   159
+      C_tailminp  96.8%   183
+      D_freqpen   98.1%    40
+    Frequency penalty cuts degenerate generations 5x and raises usable yield ~2
+    points. It costs 2x generation time (1,460 vs 2,750 ch/s, CPU-bound
+    sampling over a 262k vocabulary), so at scale it is near break-even on
+    wall-clock and clearly positive on corpus cleanliness.
+    CONSEQUENCE: the only remaining lever on lexical thinness is the generator's
+    WEIGHTS, i.e. CPT. That run is what decides whether F71's ceiling is fixable
+    at all.
+    PROVISIONAL because n=1 per cell: the paired CI covers document variance,
+    not seed-to-seed variation across whole runs. The null is wide enough that
+    replication would not change it; the D keep-rate effect is large enough to
+    be worth confirming on a second seed before it is relied on.
+
+- id: F78
+  status: established
+  claim: "Process patterns that match their own command line have cost this
+    programme six separate failures. The fix is to match on /proc/PID/exe, not
+    on argv; research/killmatch.sh does it."
+  where: research/killmatch.sh
+  detail: >
+    `pgrep -f X` and `pkill -f X` match the whole command line, and the command
+    line of the script doing the matching CONTAINS X, because X is written in
+    it. Six instances, all with the same signature -- a pattern specific enough
+    to look safe, matching the process that wrote it:
+      1. pgrep -f "research/scan.py"           -- reported itself running
+      2. pgrep -f "filter_synthetic.*ban_100M" -- same
+      3. pkill -f "until grep -aqE"            -- killed its own launcher
+      4. pgrep -f "snapshot_download"          -- waited 3.5 hours on itself
+      5. pgrep -cf "pull_score_sweep.sh"       -- counted itself, so a chain
+         that was actually dead looked alive
+      6. a kill loop over llama-server filtered by a GGUF filename -- KILLED
+         ITSELF one PID after freeing the servers it was replacing. It left
+         GPUs idle, no server logs, an empty sweep log and NO ERROR for 45
+         minutes; it was found only because a different bug had made me
+         suspicious enough to go looking.
+    WHY A BETTER REGEX DOES NOT FIX IT: any pattern precise enough to identify
+    the target must appear literally in the script that names it, so precision
+    makes self-matching MORE likely, not less. The escape is to match on
+    something a script cannot have -- /proc/PID/exe, the resolved executable. A
+    bash script's exe is /bin/bash, so it can never match a binary path
+    regardless of its argv.
+    research/killmatch.sh takes an exe suffix plus an optional argv substring,
+    skips $$ and $PPID, honours DRY=1, and prints what it acted on. On a shared
+    host it should always be run with DRY=1 first -- taco runs another team's
+    Hermes server on GPUs 0-3 and a blanket pkill there would take it down.
+    SEVERITY NOTE: five of the six were merely wasteful. The sixth was silent,
+    and silent is the category this programme keeps paying for (cf. F52, F57,
+    F59, F65, F75). A failure that produces an empty log and a zero exit is
+    indistinguishable from work in progress.
+
+- id: F79
+  status: established
+  claim: "Llama-SEA-LION-v3-8B stays the Cirebonese generator. CPT'd
+    Gemma-SEA-LION-v4.5 emits MORE Cirebonese markers but 4x more Javanese with
+    them, so its discriminating ratio is 3.1x worse. Marker COUNT would have
+    ranked them backwards."
+  where: dataset/synthetic_raw/pilot_cbn_gemma45_tuned, models/GemmaSL45-E2B-cbn-lora
+  detail: >
+    Both generators CPT'd on identical data (cbn_train_disjoint + cbn_tierB),
+    identical LoRA config (r32/a64, lr 1e-4, 4-bit), then piloted on the SAME
+    1,220 bundle prompts, matched by src_i rather than assumed to line up.
+      pilot                       n    ok%   held/1k  jav/1k  RATIO  steer/1k
+      real cirebonese            400    --      3.65    0.65   5.58     12.82
+      real javanese             2408    --      0.02   10.98   0.00      0.22
+      Llama-SEA-LION tuned      1220  93.0%     1.77    0.65   2.74     14.70
+      Gemma-SEA-LION-v4.5 tuned 1220  95.2%     2.30    2.66   0.87     10.49
+    THE INSTRUMENT CHOICE DECIDES THE ANSWER, which is the point worth keeping.
+    On held-out marker COUNT Gemma looks better: 2.30 against 1.77. On the
+    RATIO of Cirebonese to Javanese markers it is 3.1x worse: 0.87 against 2.74.
+    Gemma is not failing to write the region's language; it is writing a
+    Javanese-Cirebonese blend, and Cirebonese sits between Javanese and
+    Sundanese precisely where that confusion is easiest. Ranking by marker count
+    would have shipped the wrong generator. This is the same lesson as F65 --
+    the narrow discriminating instrument beats the broad one wherever the two
+    languages actually differ.
+    THE RESULT IS SAFE BECAUSE GEMMA HELD THE ADVANTAGES. It generated in bf16
+    against Llama's Q5_K_M, and its repetition penalty was far stronger in
+    effect (0% of docs with a 5-gram repeated 3x, against Llama's 6.3%; visible
+    as the higher 95.2% ok rate). Both favour Gemma. It lost anyway, so no
+    matched-quantisation rerun is needed. Had Gemma WON narrowly the result
+    would not have been usable.
+    ALSO: Gemma follows the steering words less (10.49 vs 14.70 steer/1k) while
+    producing more held-out forms -- so its higher held count is not prompt
+    compliance. It genuinely reaches for the register; it just reaches past it
+    into Javanese.
+    DOES NOT TRANSFER TO BALINESE. The Balinese question is tuned vs untuned
+    Gemma-SEA-LION-v4.5, not Gemma vs Llama, and Gemma-v4.5 was chosen there on
+    its Balinese quality. Javanese drift is a Cirebonese-specific failure with
+    no Balinese analogue. Its perplexity numbers are also not comparable across
+    these two models: 262k vs ~128k vocabularies put per-token loss on different
+    scales, which is why this pilot exists at all (Gemma CPT ppl 220.3 -> 11.8,
+    Llama 22.7 -> 5.1 -- the two figures say nothing about each other).
+
+- id: F80
+  status: provisional
+  claim: "Decoding does almost nothing for Balinese but moves Cirebonese a lot
+    -- and for Cirebonese every coverage gain is bought with language purity.
+    There is no free setting; the two languages need opposite advice."
+  where: dataset/synthetic_raw/sweep_ban, dataset/synthetic_raw/sweep_cbn
+  detail: >
+    Same four sampler cells run for both languages, same bundle per language,
+    same prompts and per-prompt seeds, only the sampler differing.
+    COVERAGE GAIN, as a fraction of that language's real-vs-synthetic gap:
+      cell           Balinese                Cirebonese
+      B_temp115      +0.0027  ( 1.5%)        +0.0247  (14.2%)
+      C_tailminp     +0.0036  ( 1.9%) *      +0.0329  (18.9%) *
+      D_freqpen      +0.0030  ( 1.6%)        +0.0094  ( 5.4%) *
+    Cirebonese responds about TEN TIMES more strongly. The likely reason is that
+    its real corpus is 1.05M tokens against Balinese's 14.35M, so its eval
+    vocabulary is small (18,290 types vs 50,715) and far more of it sits within
+    reach of a wider sampler. Synthetic Cirebonese already has HIGHER type-token
+    ratio than real (0.1096 vs 0.0915); synthetic Balinese has ~35% lower. These
+    are not the same problem wearing different numbers.
+    THE CIREBONESE GAIN IS NOT FREE, which is why this cell was scored on both
+    instruments:
+      cell           coverage    held/1k  jav/1k  RATIO
+      A_baseline      0.4842       1.47     0.69   2.14
+      B_temp115       0.5107       1.59     0.85   1.87
+      C_tailminp      0.5172       1.56     0.84   1.85
+      D_freqpen       0.4937       1.46     0.77   1.89
+    Every intervention raises Javanese markers MORE than Cirebonese ones
+    (jav +0.15 to +0.16 against held +0.09 to +0.12), so the discriminating
+    ratio falls 13% while coverage rises 19%. The extra vocabulary a wider
+    sampler reaches is partly Javanese vocabulary. Scoring coverage alone would
+    have recommended C_tailminp as a clear win; it is a trade.
+    NO RECOMMENDATION IS ISSUED, deliberately. Which side of the trade helps
+    downstream is not measurable from these two instruments -- it needs a
+    training run, and F74 already found no Cirebonese synthetic mixture beats
+    real-only at this scale, so that run would likely be measuring differences
+    between options that all lose to the control. The defensible default is to
+    keep the production setting (A_baseline, best ratio at 2.14) until a
+    training result says otherwise.
+    CONTRAST WITH BALINESE, where no purity cost appeared at all (filter LID
+    keep rates 96-98% across cells) and the coverage gain was negligible. There
+    the useful finding was D_freqpen cutting degenerate output 5x (F77).
+    PROVISIONAL: n=1 per cell in both languages.
+
+- id: F81
+  status: established
+  claim: "CPT of the GENERATOR is the lever that moves F71. Under matched
+    sampling it closes 35% of the real-vs-synthetic coverage gap, against 1.9%
+    for the best decoding setting -- but it buys that by writing longer and
+    narrower, not by knowing more words."
+  where: dataset/synthetic_raw/sweep_ban/ban_{tuned,untuned}_rp
+  detail: >
+    Both arms through the identical path: same Q8 base GGUF, same bundle, same
+    prompts and per-prompt seeds, temp 0.9, repeat_penalty 1.1, 1.2M tokens,
+    same three GPUs. The ONLY difference is --lora. The LoRA was converted with
+    llama.cpp convert_lora_to_gguf.py, which removed the quantisation mismatch
+    that confounded the Cirebonese generator comparison (F79).
+    MATCHED WORD BUDGET (0.3M words):
+      corpus          ttr     novel5g  eval_cov   types    docs
+      REAL          0.1038    0.8353    0.3026   31,130   3,347
+      untuned       0.0663    0.9338    0.1220   19,888   4,224
+      TUNED         0.0577    0.8834    0.1859   17,315   1,304
+    Coverage +0.0639, i.e. 35% of the 0.1806 real-vs-synthetic gap. For scale,
+    the best sampler setting bought 1.9% of the equivalent gap (F77), so CPT is
+    roughly EIGHTEEN TIMES the intervention decoding was.
+    BUT NOT BY BEING MORE DIVERSE. At the same word count the tuned corpus has
+    FEWER distinct types (17,315 vs 19,888) and lower TTR (0.0577 vs 0.0663).
+    It covers more of the eval vocabulary with a SMALLER vocabulary, because
+    tuning moved its word distribution onto real Balinese and off the
+    Indonesian/English/noise types the untuned model also emits. That is a
+    different mechanism from the one F71 asked about, and it is worth stating
+    plainly: CPT did not cure lexical thinness, it re-aimed a thin vocabulary.
+    MATCHED DOCUMENT BUDGET (2,500 prompts) separates length from knowledge:
+      corpus        words     ttr    eval_cov   types
+      untuned     178,256   0.0733    0.0907   13,060
+      TUNED       573,190   0.0443    0.2331   25,395
+    Per PROMPT the tuned model is 3.2x more productive, and delivers 2.6x the
+    coverage and 1.9x the types. Its TTR disadvantage largely reflects document
+    length -- TTR falls mechanically as documents grow -- which is why both
+    budgets are reported rather than either alone.
+    THE LENGTH CHANGE IS REAL AND NOT DEGENERACY: ~404 tokens/doc tuned against
+    ~126 untuned, and it holds WITH repeat_penalty 1.1 applied, at 85.6% filter
+    keep rate.
+    THE FIRST RUN WOULD HAVE SAID THE OPPOSITE. Generated without a repetition
+    penalty, the tuned model looped: 2,399 of 3,057 documents rejected on
+    repetition_ratio, keep rate 18.2%. CPT makes the generator dependent on
+    repetition control the untuned model does not need. Matching the sampler is
+    not optional here -- the unmatched comparison inverts the conclusion.
+    CAVEAT: the paired CI is unreliable in this pairing. At a matched word
+    budget the arms contribute 1,304 vs 4,224 documents, so slot k is not the
+    same prompt and the bias cancellation fails, exactly as documented for
+    real-vs-synthetic comparisons. Point estimates are the evidence here.
+
+- id: F82
+  status: provisional
+  claim: "Latent conditioning is never beneficial: HARMFUL when the prompt has
+    no other concrete anchor (Balinese, -73% types) and NEUTRAL when it does
+    (Cirebonese, indistinguishable from control). Dropping the exemplar hurts in
+    both. Specificity in the prompt, not the gap latent, carries the corpus."
+  where: dataset/synthetic_raw/latent_ban, research/build_latent_bundles.py
+  detail: >
+    F39 identified this as the programme's named open novelty: the SAE gap
+    latent is attached to every exemplar and recorded in the output, but NEVER
+    stated in the prompt, so gap guidance has only ever acted through which
+    exemplar is sampled. This is the first test of stating it. Blocked until now
+    because the labelled latents (15/language) had ZERO overlap with the 131/167
+    the production pool uses; research/label_gap_latents.py closed that.
+    Four arms, untuned Gemma-SEA-LION, 12,000 identical prompts each, matched on
+    PROMPTS so slot k is the same exemplar everywhere and the paired CI is
+    calibrated (unlike F81's pairing).
+      arm            ttr    novel5g  eval_cov   types   delta vs A (95% CI)
+      REAL         0.1038   0.8353    0.3026   31,130   +0.1851 *
+      A_control    0.0639   0.9013    0.1175   19,157   --
+      C_mismatch   0.0249   0.8678    0.0722    7,458   -0.0454 [-.0367,-.0339] *
+      B_latent     0.0171   0.6520    0.0466    5,137   -0.0710 [-.0625,-.0591] *
+      D_freeform   0.0092   0.5393    0.0249    2,753   -0.0927 [-.0748,-.0720] *
+    Every arm is significantly WORSE than the production control. At matched
+    documents (8,000) the same ordering holds: 33,660 types for A against 4,390
+    for D.
+    THE WRONG TOPIC BEATS THE RIGHT ONE. C_mismatch (-0.045) is consistently
+    better than B_latent (-0.071). A topic that CONTRADICTS the exemplar
+    preserves more diversity than the matching one -- with a mismatch the model
+    is pulled between two sources and produces varied text; with a match both
+    push identically and output collapses onto the topic abstraction. So gap
+    correctness is not merely useless, it is worse than noise. C was included
+    precisely to make a positive B interpretable; it ended up carrying the
+    finding.
+    D IS WORST, AND THAT LOCATES THE MECHANISM. D states the topic and drops the
+    Indonesian exemplar entirely. It is the largest loss on every measure. The
+    exemplar is the vocabulary source; the latent adds nothing not already
+    carried by the passage it selected.
+    RULED OUT -- A IS NOT TRANSLATING, which was the main alternative
+    explanation for its advantage. Content-word overlap from exemplar to output,
+    split by token class, against real ind->ban parallel pairs:
+      class     A_control   true translation
+      PROPER      0.190          0.862
+      NUM         0.107          0.978
+      LOWER       0.129          0.373
+    Translation must carry names and numbers across; A drops four-fifths of the
+    names and nine-tenths of the numbers. On LOWER -- where paraphrase would
+    show -- A's lift (13.4x) is BELOW translation's (14.7x). A borrows a few
+    anchors at 129x/214x lift over its own shuffled baseline, i.e. deliberately
+    and from that specific exemplar, then writes new prose. Internal control:
+    D's overlap is 0.0053 against a 0.0053 shuffled baseline, exactly 1.0x, as
+    it must be for an arm that never sees the exemplar.
+    THE PRODUCTION FILTER IS BLIND TO ALL OF THIS. Keep rates: A 96.0%,
+    B 95.8%, C 92.6%, D 94.0%. A corpus with a QUARTER of the control's
+    vocabulary passes at 95.8%. The filter gates degeneracy, language ID and
+    s_disc; none of them sees lexical collapse. Same shape as F71 -- a corpus
+    that passes every check and is impoverished on the axis that predicts
+    downstream perplexity.
+    CIREBONESE DOES NOT REPLICATE IT, and the difference locates the mechanism.
+    Same four cells, tuned Llama-SEA-LION, 4,000 prompts, parallel_k=4 (the
+    production recipe for this language, F43/F65), scored on BOTH instruments:
+      arm            eval_cov   delta vs A (95% CI)        types   RATIO
+      A_control       0.4942    --                        22,838   2.57
+      B_latent        0.4928    -0.0015 [-.0080,+.0067]   22,212   2.58
+      C_mismatch      0.4786    -0.0156 [-.0196,-.0054] * 22,045   2.13
+      D_freeform      0.4577    -0.0365 [-.0351,-.0216] * 20,241   2.02
+    B_latent is INDISTINGUISHABLE from the control on both axes -- coverage
+    delta not significant, marker ratio 2.58 against 2.57. Against Balinese,
+    where B lost 73% of types, that is a total reversal.
+    AND THE B-vs-C ORDERING INVERTS. Balinese: C (wrong topic) beat B (correct
+    topic). Cirebonese: B beats C on coverage (-0.0015 vs -0.0156) AND on purity
+    (2.58 vs 2.13). So topic CORRECTNESS helps in the expected direction here,
+    and only reversed in Balinese because the collapse dominated everything.
+    THE MECHANISM IS PROMPT ANCHORING, not language. The Balinese arms carried
+    real-passage style anchors only (parallel_k=0, correct for Balinese per
+    F44); the Cirebonese arms also carried four Indonesian->Cirebonese parallel
+    pairs. Those pairs are concrete lexical material that survives the topic
+    line, so replacing the exemplar's specificity with an abstract category
+    costs little. Where the prompt has no other source of specificity, the same
+    substitution collapses the output. That is consistent with D being the worst
+    arm in BOTH languages: D drops the exemplar entirely, and in Cirebonese it
+    is the only arm that also loses purity badly (jav/1k 0.59 -> 0.74).
+    REVISED CLAIM: latent conditioning is HARMFUL when the prompt has no other
+    concrete anchor and NEUTRAL when it does. It is never beneficial in either
+    language.
+    CONSEQUENCE, unchanged and now stronger: ship A_control, the existing
+    production prompt, for both languages. B buys nothing where it is safe and
+    destroys the corpus where it is not; C and D are worse than A everywhere.
+    STILL PROVISIONAL on one point: language and parallel_k are confounded here,
+    because each language was run at its own production recipe. Separating them
+    needs a Balinese arm at parallel_k=4 or a Cirebonese arm at parallel_k=0.
+    The anchoring account predicts the first would recover most of the loss.
+
+- id: F83
+  status: established
+  claim: "For Balinese generation, CPT decides and the model family barely
+    matters: both tuned generators reach ~4x the untuned coverage. Between them
+    Llama-SEA-LION-8B tuned wins at every budget, and is the first synthetic
+    Balinese corpus to match REAL text on eval-vocabulary coverage."
+  where: dataset/synthetic_raw/ban_bakeoff
+  detail: >
+    2x2 bake-off, the Balinese equivalent of the F79 pilot that settled
+    Cirebonese: {Gemma-SEA-LION-v4.5-E2B, Llama-SEA-LION-v3-8B} x {untuned,
+    tuned}. 1,000 identical prompts from the production Balinese bundle
+    (parallel_k 0, real_k 2 -- F44), same order, same per-item seeds.
+    EVERYTHING ELSE MATCHED DELIBERATELY: repetition_penalty 1.1 on EVERY arm
+    including untuned ones that do not need it, and 4-bit NF4 on EVERY arm.
+    F81's first run compared a tuned model needing repetition control against an
+    untuned one that did not and INVERTED its own conclusion; F79 survived a
+    precision mismatch only because the advantaged model lost anyway.
+    MATCHED DOCUMENTS (900 prompts):
+      arm             eval_cov   types    words   keep
+      gemma_untuned    0.0521    5,886   58,677  97.7%
+      gemma_tuned      0.2173   21,153  212,570  96.7%
+      llama_untuned    0.0939   16,417   83,005  84.5%
+      llama_tuned      0.2199   18,825  187,069  93.7%
+    Tuning is worth ~4x on coverage; the family gap between the two tuned arms
+    is ~1%. CPT is the decision, not the base model.
+    COVERAGE AT MATCHED WORDS, stable across three budgets:
+      budget    gemma_tuned  llama_tuned   REAL
+      0.03M       0.0932       0.0951     0.0858
+      0.06M       0.1291       0.1347     0.1328
+      0.12M       0.1751       0.1820     0.1903
+    llama_tuned wins at every budget by 2-4% relative. At 0.06M it reaches
+    0.1347 against real Balinese 0.1328 -- the first synthetic corpus in this
+    programme to match real text on the metric F71 tied to OOD perplexity.
+    THE INSTRUCTIVE ARM IS llama_untuned. It has the HIGHEST TTR of any arm
+    (0.2173, above REAL's 0.1772) and the MOST types (13,037 at 60k words), yet
+    the lowest coverage of the useful arms and by far the worst keep rate
+    (84.5%). It generates the most distinct words and the fewest useful ones.
+    Scored on TTR alone it would have won outright. Raw diversity is not the
+    target -- the same trap as ranking generators by marker COUNT instead of
+    marker RATIO (F79).
+    A RECOMMENDATION I HAD TO WITHDRAW, recorded because the error is
+    instructive. I first called the tuned arms "tied on coverage" and picked
+    gemma on tiebreakers -- "12% more types per prompt" and a higher keep rate.
+    The type advantage was mostly MORE WORDS per prompt (212k vs 187k); at
+    matched words the gap is 1.2%, not 12%. I had compared a per-document count
+    against a per-word claim. They were never tied: llama wins the primary
+    metric at every budget. llama_tuned was also FASTER (207 vs 270 min per
+    1,000 prompts) despite being 8B, because it writes shorter documents, so
+    even the cost argument for gemma is weak.
+    DECISION: Llama-SEA-LION-v3-8B tuned is the Balinese generator, matching the
+    Cirebonese choice in family (F79) though for entirely different reasons --
+    there it was Javanese drift, here it is vocabulary targeting.
+    gemma_tuned remains a defensible fallback if throughput ever binds, but that
+    would be a cost decision and must be stated as one.
+
+- id: F84
+  status: established
+  claim: "F44's parallel_k=0 choice for Balinese SURVIVES the generator change.
+    Parallel pairs add no coverage to the tuned Llama generator and cost 3.5
+    points of keep rate, so the production prompt stands."
+  where: dataset/synthetic_raw/ban_pk4, dataset/synthetic_raw/ban_bakeoff/llama_tuned
+  detail: >
+    F44 chose pk0 for Balinese -- real style anchors alone beat parallel pairs
+    and beat parallel+real -- but measured it with the UNTUNED GEMMA generator.
+    The generator is now Llama-SEA-LION-8B TUNED (F83): different family,
+    CPT'd, re-aimed vocabulary. F82's mechanism was prompt ANCHORING and
+    parallel pairs are anchors, so the ordering had to be rechecked.
+    PAIRED BY CONSTRUCTION. The pk0 arm is the bake-off's llama_tuned run --
+    same first 1,000 prompts, same sampler, same 4-bit -- so only one new run
+    was needed. The two bundles were verified identical in item index, exemplar
+    AND real anchors; only the parallel block differs (prompt 1,282 -> 3,744
+    chars). real_hints seeds its RNG from the exemplar text, which is what makes
+    the anchors reproducible across builds.
+      budget          pk0      pk4     delta (95% CI)
+      0.03M         0.0951   0.0954   +0.0003  n.s.
+      0.06M         0.1347   0.1345   -0.0002  n.s.
+      0.12M         0.1820   0.1852   +0.0032  [+.0001,+.0053] *
+      900 docs      0.2199   0.2204   tied
+      keep rate      93.7%    90.2%
+    THE ONE SIGNIFICANT DELTA IS NOT ROBUST: +0.0032 at 0.12M on RAW output
+    becomes -0.0003 n.s. after filtering. Scoring raw only would have read as a
+    small win; it is filtering noise.
+    So pk4 buys nothing, costs 3.5 points of usable output, and triples prompt
+    length. pk0 stands.
+    WHAT THIS DOES NOT SETTLE, stated because it is tempting to overclaim:
+    it does NOT resolve F82's confound. F82 asked whether Balinese's 73%
+    collapse under latent conditioning was about LANGUAGE or about parallel_k.
+    This tested A_control at pk0 vs pk4 -- the production prompt with no topic
+    line -- and shows the anchor mix barely matters FOR A. Whether parallel
+    pairs would rescue B_latent for Balinese is untested and needs a Balinese
+    B_latent arm at pk4. F82's practical conclusion (do not ship latent
+    conditioning) is unaffected either way, so this is a mechanism question
+    rather than a decision-blocking one.
+
+- id: F85
+  status: established
+  claim: "The Cirebonese 100M corpus holds quality at 4x the scale of the prior
+    run: indistinguishable from the 25M Llama-SEA-LION corpus on coverage and
+    identical on purity. The generator ranking replicates on corpora 4-13x larger
+    than the findings that established it."
+  where: dataset/synthetic_raw/cbn_100M_llamasealion
+  detail: >
+    Production run on taco: 303,721 docs / 100,005,005 tokens / 61 shards, zero
+    errors, Llama-SEA-LION-v3-8B-IT tuned (F79), parallel_k 4 real_k 2 (F43/F65),
+    temp 0.9 + repeat_penalty 1.1. It ran through FOUR network partitions without
+    losing a document -- uptime showed no reboot each time; docker exec -d work
+    is immune to the link dropping and only visibility is lost.
+    Compared against every earlier Cirebonese synthetic corpus on both
+    instruments, eval set ood_clean_v2.
+    LEXICAL, 0.5M-word budget, paired delta vs the prior 25M Llama-SEA-LION run:
+      corpus                  ttr    eval_cov   delta (95% CI)       types
+      REAL                  0.0475    0.7199    +0.1429 *           23,774
+      new_100M              0.0791    0.5803    +0.0033 n.s.        39,564
+      old_25M_llamasealion  0.0796    0.5770    --                  39,823
+      old_25M_qwentuned     0.0682    0.5423    -0.0347 *           34,092
+      old_25M_base          0.0732    0.3819    -0.1951 *           36,597
+    Same ordering and same n.s. result at 0.2M words.
+    PURITY (the deciding axis for Cirebonese, F79/F80):
+      corpus                  keep    held/1k  jav/1k  RATIO
+      real cirebonese          --      3.65    0.65    5.58
+      new_100M               92.8%     1.55    0.67    2.33
+      old_25M_llamasealion   92.8%     1.55    0.66    2.34
+      old_25M_qwentuned      92.1%     0.77    0.68    1.14
+      old_25M_base           98.7%     0.55    1.35    0.41
+    QUALITY DID NOT DEGRADE WITH SCALE. Generating 4x the text through the same
+    recipe did not dilute it: coverage +0.0033 n.s., marker ratio 2.33 vs 2.34,
+    held-marker rate and keep rate identical. This is the check worth making
+    before a large corpus is used, and it passed.
+    THE GENERATOR RANKING REPLICATES AT SCALE: Llama-SEA-LION tuned 2.33 ->
+    Qwen tuned 1.14 -> base 0.41, a 5.7x spread reproducing F73/F74/F79.
+    THE KEEP RATE IS NOT A QUALITY SIGNAL. old_25M_base has the HIGHEST keep
+    rate (98.7%) and the WORST purity (0.41) -- it passes the filter most easily
+    while being the least Cirebonese, with Javanese markers at 2x every other
+    corpus. Same trap as ranking by marker COUNT (F79) or by TTR (F83): the
+    number that looks like quality is not the one that measures it.
+    WHAT THIS DOES NOT ANSWER: whether the corpus helps DOWNSTREAM. F74 found no
+    Cirebonese synthetic mixture beat real-only at 3M-token budgets, and F72
+    attributes that to dilution of only 1.05M unique real tokens. A corpus that
+    is high quality and 100x larger does not resolve that by itself -- it needs a
+    training run, which is the next experiment.
+
+- id: F86
+  status: established
+  claim: "On the CLEAN Cirebonese floor, the new Llama-SEA-LION synthetic corpus
+    is the lever: it halves perplexity against the same tokens of old Arm C, and
+    stacks with real Javanese. Best recipe real x4 + new synthetic + Javanese x1-2
+    = 57.7-58.8 ppl, against 118 for Javanese alone and 595 for real alone. The
+    phase21 'best mixture' (mixC_400M_jav) was a Javanese-transfer result."
+  where: research/cbn_neighbour_mix.py, autoresearch/experiments/results/s119
+  detail: >
+    S119. From-scratch gpt2-size (125.6M, cbn_only_16k, seq 512, lr 6e-4, 1 epoch),
+    phase21's recipe with the F52/F56 fixes: real = cbn_train_disjoint, eval =
+    ood_clean_v2 (400 docs). Every component decontaminated against the eval by
+    word 10-gram (dropped: new synthetic 33, Javanese 3, real 0, Arm C 0).
+    3 seeds per cell, trained on stew (8x2080 Ti).
+      cell      mix (real x4 unless noted)          tokens   clean ppl        legacy
+      R4        real only                            4.1M   594.85 +- 22.90  1976.7
+      R4_J1     + Javanese                          39.8M   118.13 +-  2.32   219.0
+      CmL_J1    + Arm C (matched to L) + Javanese  135.3M   117.07 +-  1.33   124.5
+      L_J0      + new synthetic                     99.7M    67.45 +-  0.41    88.2
+      L_J1      + new synthetic + Javanese         135.3M    58.81 +-  0.30    75.2
+      L_J2      + new synthetic + Javanese x2      171.0M    57.70 +-  1.00    72.2
+      L2_J1     + new synthetic x2 + Javanese      230.9M    58.44 +-  0.48    67.9
+      R8_L_J1   real x8 + new synthetic + Javanese 139.5M    69.69 +-  1.41    77.8
+    (1) GENERATOR / CORPUS: at matched tokens L_J1 58.8 vs CmL_J1 117.1 -- new
+    synthetic Cirebonese is worth ~2x lower perplexity than Arm C. Arm C adds
+    nothing over Javanese alone (117.1 vs 118.1), exactly what F54 predicts for a
+    corpus that is Javanese.
+    (2) SYNTHETIC ALONE BEATS THE NEIGHBOUR: L_J0 67.5 vs R4_J1 118.1. This
+    reverses the phase21 ordering (mixJav beat synthetic), which was built on
+    Javanese-language "synthetic Cirebonese" and a mostly-Indonesian eval.
+    (3) THEY STACK: Javanese on top of new synthetic 67.5 -> 58.8 (-13%).
+    A second Javanese pass buys ~1 more (57.7, within ~1 sd of L_J1).
+    (4) REPEATING SYNTHETIC x2 DOES ~NOTHING on the clean eval (58.8 -> 58.4)
+    for +70% compute. Repetition is not fresh data (F72), so this does NOT say
+    more generation is useless -- it says repetition cannot stand in for it.
+    (5) REAL x8 HURTS: 58.8 -> 69.7 (+11), consistent with the x4 repetition cap
+    measured on Balinese.
+    LEGACY vs CLEAN DISAGREE ON L2_J1 (legacy improves 75.2 -> 67.9, clean flat):
+    the legacy set is mostly Indonesian (F52); trust clean.
+    SUPERSEDES the phase21 reading of FINDINGS.md s8d/s8l: "real neighbour beats
+    synthetic" and the 42x per-token figure (F1) were measured with Javanese-
+    language synthetic data; they describe Javanese transfer, not synthetic
+    Cirebonese. F1 needs re-measurement with the new corpus before it is quoted.
+    SCOPE: one model size, one epoch, single tokenizer (cbn_only_16k), 96M tokens
+    of new synthetic -- the budget question (is 400M fresh synthetic better?)
+    needs more generation, not repetition.
+
+- id: F87
+  status: provisional
+  claim: "The FineWeb-2 gap-guided exemplar extension (888,564 exemplars) passes the
+    F85 quality checks at pilot scale: same keep rate, same s_disc, same eval
+    coverage. Purity is nominally 16% lower (marker ratio 1.98 vs 2.37) but the
+    1,500-doc pilot cannot distinguish that from noise."
+  where: research/extend_exemplar_pool.py, dataset/synthetic_raw/pool_ext1_pilot,
+    autoresearch/exp/cache/pool_ext1
+  detail: >
+    WHY: the Cirebonese pool (840,254) is fully assigned to generation and its source
+    (id_hq_data_dedup_filtered, ~70% Wikipedia) is exhausted -- id_hq_data_dedup
+    holds only 46,632 more docs (its 30 GB is cache files).
+    BUILD: FineWeb-2 ind_Latn shard 000_00003, language_score >= 0.90, single
+    newlines promoted to paragraph breaks (web text has 27.7 \n and 0.05 \n\n per
+    doc), <=5 random paragraphs per page (old source 4.6 chunks/doc) -> 4,503,313
+    chunks. Same LaBSE -> shared debias -> sae_state_full.pt -> 182 cbn gap latents;
+    fp32 reproduces stored embeddings at cosine 1.00000 and gap firing at Jaccard
+    1.000; ran fp16 (Jaccard 0.998, r 0.9996, 2.8x faster). Per-latent ceiling
+    density-matched (15,000 per 2.78M -> 24,262). priority13f v2 filter run on old
+    full + new raw together. New raw 1,006,794 -> 988,217 after v2.
+    WEB SPAM IS THE NEW DEFECT: gambling 6.8% of new exemplars vs 0.13% old, adult
+    0.47% vs 0.16%, contact/SEO 0.34% vs ~0. A webspam stage removes keyword hits,
+    4,473 spam domains, and 9 latents the ORIGINAL filter rejected -> 888,564.
+    Latent concentration is higher (top-10 share 24.4% vs 16.1%).
+    PROMPT FIDELITY TRAP: production Cirebonese prompts were rendered with
+    E2_CBN_CONTRAST=2; without it build_system silently returns the generic prompt.
+    Current code reproduces prod prompts byte-exact only with mode 2; the exporter
+    now refuses cirebonese bundles otherwise.
+    PILOT (stew, same servers, same session; old = 1,500 prompts from the generated
+    range, new = 1,500 from the extension):
+      metric                      old pool   new pool   new-old (95% CI)
+      filter keep                  92.1%      92.6%
+      s_disc median                1.19       1.22
+      eval coverage @0.15M words   0.4605     0.4658     +0.0054 [-0.0017,+0.0124]
+      held/1k                      1.72       1.59       -0.13 [-0.43,+0.18]
+      jav/1k                       0.73       0.80       +0.08 [-0.11,+0.25]
+      marker ratio                 2.37       1.98       -0.39 [-1.05,+0.31]
+    Old-pool pilot ratio 2.37 matches production's 2.33 (F85), so stew reproduces
+    taco's generator; outputs are not byte-identical (llama.cpp batching is
+    nondeterministic) but mean length matches (1,314 vs 1,312 chars).
+    RESOLVED 2026-09-16 on the production run, 15,000 new-pool docs vs a 15,000-doc
+    random sample of the finished old-pool corpus (12,872 / 12,597 after the same
+    filter and s_disc gate), same bootstrap:
+      metric                  old pool   new pool   new-old (95% CI)
+      filter keep               90.97%     91.70%
+      s_disc median             1.203      1.228
+      held/1k                   1.61       1.71      +0.103 [+0.005,+0.201]
+      jav/1k                    0.68       0.79      +0.115 [+0.060,+0.171]
+      marker ratio              2.382      2.167     -0.215 [-0.426,-0.001]
+      eval coverage @1M words   0.6462     0.6466    +0.0004 [-0.0040,+0.0071]
+    VERDICT: fit for production. The new pool emits MORE Cirebonese markers, but more
+    Javanese with them, so the ratio drops ~9% with an interval that barely excludes
+    zero. Coverage is identical (and this CI is calibrated -- 5,306 vs 5,301 docs per
+    1M words, so the doc-length distributions match), and keep rate and s_disc both
+    favour the new pool. Nothing like F79's Gemma case (4x more Javanese, ratio 3.1x
+    worse). Watch the ratio on the finished corpus; if it lands near 2.17 the whole
+    ext1 half is ~9% less discriminating than the old half, which matters only if a
+    downstream training run can see it -- no instrument here has ever predicted that
+    (F4).
+
+- id: F88
+  status: provisional
+  claim: "For Balinese CPT, synthetic data is what makes extra compute usable: every
+    real+synthetic mixture lands at 201-204 ppl while REPEATING the real half to the
+    same step counts collapses (real x2 247.0, real x4 367.3 -- worse than no CPT at
+    all). The efficient budget is ~25M synthetic tokens; more buys nothing."
+  where: models/S120-ban-*, autoresearch/exp/cache/s120, dataset/cpt/ban107_mix_*
+  detail: >
+    S120. Base Balinese-SmallLM-FilteredAll (768d/16L/12H, its own 32k tokenizer),
+    seq 1024, lr 1e-4 cosine, warmup 0.02, eff. batch 32, fp16, seed 42, 1 epoch per
+    cell, early stopping OFF. Real half = ban_clean_v6_train (14.35M tok). Synthetic =
+    ban_107M_llamatuned (F83 generator, 300,736 docs from 3 hosts, filtered to 282,483
+    docs / 100.5M tok, 93.9% keep, s_disc 2.67). Eval = nusax_test_clean, 400 docs.
+      recipe                tokens  steps   final ppl   best ppl
+      base, no CPT              --     --      356.9      356.9
+      real x1                14.35M    448      211.0      211.0
+      real x2                 28.7M    896      247.0      219.3
+      real x4                 57.4M   1792      367.3      218.7
+      real + 6.7M synth       21.1M    631      203.7      203.7
+      real + 25M synth        39.4M   1128      201.3      201.2
+      real + 50M synth        64.4M   1807      201.6      200.9
+      real + 100M synth      114.3M   3165      203.8      203.4
+    (1) SYNTHETIC BEATS REPETITION AT MATCHED COMPUTE, and not narrowly: the repeated
+    real arms are 18-166 ppl worse than the mixtures that ran the same number of steps.
+    real x4 ends WORSE THAN THE UNADAPTED BASE -- on a 14.35M-token corpus, CPT
+    repetition overfits catastrophically, unlike the from-scratch x4 optimum in the
+    earlier Balinese work (different regime: CPT of an already-trained base).
+    (2) THE CURVE IS FLAT FROM 6.7M TO 100M (203.7 / 201.3 / 201.6 / 203.8). Synthetic
+    QUANTITY barely matters once there is some; 25M is the efficiency pick (1,128 steps
+    vs 1,807 for a tied 50M, vs 3,165 for a worse 100M).
+    (3) CORPUS QUALITY DID IMPROVE: new corpus eval-vocabulary coverage 0.635 vs the old
+    corpus's 0.531 (real 0.722) at 0.5M sampled words -- but that did not translate into
+    a lower floor than the old corpus's regime, so coverage is not a sufficient proxy
+    for training value (the F4 pattern again).
+    METHOD TRAP, and it invalidates mid-run comparisons across cells: every cell runs a
+    COSINE schedule over its OWN total steps, so at a shared step the cells sit at
+    different learning rates (at step 600 the 6.7M cell is 95% annealed, the 100M cell
+    19%). An earlier reading of this run called the 50M cell "17 ppl worse at matched
+    steps" on that basis; that comparison is confounded and only the completed-run
+    columns above are used here. A genuine matched-step design needs a shared schedule
+    (fixed max_steps) across cells.
+    ALSO FIXED HERE: train.py ignored --resume_from_checkpoint whenever
+    --init_from_path_or_id was set, so every CPT relaunch silently restarted at step 0
+    (caught when the 100M cell restarted at step 1 with checkpoint-500 on disk).
+    SCOPE: one seed, one model size, one eval set, one real corpus. The cross-seed
+    spread on the Cirebonese grid was +-0.3-2.3 ppl, so the 201-204 differences among
+    mixtures are probably within noise; the real-vs-synthetic and repetition gaps are
+    an order of magnitude larger.
+
+- id: F89
+  status: established
+  claim: >
+    20.3% of the Acehnese pretraining corpus was not Acehnese: GlotLID reads romanised
+    Korean as ace (both are dense in geu/eu), so K-pop lyric transliterations, English
+    keyword spam, OCR-mangled German and Dutch product listings passed the document screen.
+    A target-vocabulary screen removes it; min (0.03%) and bug (0.15%) are clean.
+  where: autoresearch/experiments/results/S2_18_real_v4_ace.json, autoresearch/experiments/results/S2_22_vocab_contamination.json
+  detail: >
+    Found while building ace_real_v4 (S2.18). By source, junk char share: goldfish
+    fish-food 39%, KoPI-NLLB 33%, MADLAD-400 8.5%, HPLT2.0 7.0%; Glot500, fineweb-2 and
+    wikipedia ~0. The screen is vocab_rate = share of diacritic-folded tokens that are
+    dictionary headwords or appear twice in human-tier parallel targets, dropped below
+    0.25 (build_real_v4.target_vocabulary / MIN_VOCAB). Held-out trusted ace text flags
+    at 0.0%, so 0.25 is not cutting real text. ace_real_v3 measures 16.8% off-language,
+    ace_real_v4 0.7% -- the residual is French/Dutch furniture spam that shares enough
+    ace-looking tokens to pass. CONSEQUENCE BEYOND SIZE: the chunk labeller guesses
+    "bible" on unreadable text, so the junk also inflated the religious shares the caps
+    were computed from. Same class as the Balinese "ring" homograph contamination.
+    ace's real corpus is 40.4 MB before caps, not 50.7 MB.
+
+- id: F90
+  status: established
+  claim: >
+    The mined NLLB pairs ARE separable by local signals. An earlier reading of the same
+    data ("no local signal separates non-Bible mined ace, CV AUC 0.55-0.60") was an
+    artifact of unshuffled CV folds: mined rows are stored sorted by LASER score, so each
+    fold was a different LASER band with a different base rate. With shuffled folds:
+    ace non-Bible 0.80, min 0.84, bug 0.77, ace Bible 0.83.
+  where: src/scaleres/dataprep/qc_parallel.py, autoresearch/experiments/results/S2_19_qc_parallel_ace_v3.json
+  detail: >
+    The tell was bug scoring 0.34 -- BELOW chance, which a genuinely uninformative
+    feature set cannot do. Any cross_val_predict on data that is not in random order
+    needs StratifiedKFold(shuffle=True). The corrected build fits one classifier per
+    register (Bible-like / general -- a single classifier just learns "Bible -> good" and
+    filled an earlier ace build with 80.6% scripture) and picks each register's threshold
+    as the lowest whose CV judge-usable precision reaches 0.80. ace_v3 keeps 3,198
+    non-Bible mined pairs that ace_v2 discarded entirely. CALIBRATION CAVEAT: on the
+    80-pair hand-judged gold the ace kept set is 70% usable, against the judge's own
+    estimate of 83%, so USABLE_MIN is a recall/precision dial, not a guarantee (0.90
+    gives 83% gold-usable but costs 11K pairs and all of mined_general).
+    This finding is why judge_parallel_claude.py (external paid judge) was not needed.
+
+- id: F91
+  status: established
+  claim: >
+    The "human_unverified" parallel tiers are mostly MISALIGNED book corpora, not merely
+    unverified: judged in full, min NusaBukuMT id-min is 56% good, Exqrch id_min 6%,
+    padang 72%, and the Buginese korpus-nusantara wajo/kelolao sets 5%.
+  where: dataset/parallel/combined/{min,bug}_v1_qc_judge_unverified.jsonl, autoresearch/experiments/results/S2_19_qc_parallel_bug.json
+  detail: >
+    They pair different lines of the same story -- src "Kalau begitu kata Adik" against
+    tgt "dihapuih sajo malah paluah". Keeping only good+partial: min 8,525 of 12,931,
+    bug 256 of 1,333. JUDGE CALIBRATION, measured by judging known-good and deliberately
+    shuffled pairs alongside: min human 92% good and shuffled 100% bad (trustworthy),
+    bug human only 60% good / 36% partial -- the local Qwen reads Buginese poorly, so all
+    bug rates are a floor. Any tier named "unverified" should be judged before use.
+
+- id: F92
+  status: provisional
+  claim: >
+    The Aya MT pools are worth keeping for min (69% of rows judged good, population
+    weighted) but only conditionally for ace (35% good; 68% of rows are mixed
+    Acehnese-Indonesian rather than Acehnese). Flan-Coqa, Flan-lambada and
+    Joke-explaination are dead in both languages.
+  where: autoresearch/experiments/results/S2_21_qc_aya_mt_{ace,min}.json, dataset/midtraining/lowres_aya_mt_v1/
+  detail: >
+    40 rows per subset per language judged locally (760 each), hand-checked on 42 rows:
+    62% exact agreement, one good/broken confusion, so per-subset rates are estimates
+    with a +-15 point CI at n~35. Flan-Coqa is 68% broken because NLLB rewrote answer
+    numbering into words (ace "1. geunyang X / Limong.", min "2. buah / 6 buah. /
+    7. Langue"); Joke-explaination is 36-40% <unk>. NOT a problem: every prompt+response
+    pair is distinct -- the 94-99% "duplicate responses" in HotpotQA/NQ/PAWS/AdvQA are
+    short answers and shared contexts. lowres_aya_mt_v1 = drop subsets with judge-good
+    <0.25 or broken >=0.15, plus <unk>, 3-gram repetition >0.2 and hallucinated list
+    markers: ace 3.10M of 4.02M rows (est 39% good), min 3.83M of 4.02M (est 70%).
+    PROVISIONAL because no training run has yet shown whether "flawed" mixed-language
+    rows help or hurt a target-language model.
+
+- id: F93
+  status: established
+  claim: >
+    A keyword prefilter is not enough to measure religious skew: it reached only 12-15%
+    of chunks, and a char-weighted audit of what it skipped still found 7.7% religious
+    chars in ace -- more than the 3% christian cap itself. Scoring the skipped mass with
+    a char n-gram classifier raised measured pre-cap christian content in ace from 27% to 42%.
+  where: src/scaleres/dataprep/build_real_v4.py, autoresearch/experiments/results/S2_18_real_v4_ace.json
+  detail: >
+    TF-IDF char_wb(3,5) + LogisticRegression fit on the model's own 105K chunk labels,
+    evaluated on the held-out audit chunks (a sample of exactly the skipped population):
+    group accuracy ace 0.90 / bug 0.95 / min 0.98, religious-char recall ace 0.88 /
+    bug 0.56, false positives on secular 7.3% / 2.6% / 0.6%. False positives only cost
+    some secular text to the cap, which is the cheaper error. Labelling the skipped mass
+    with the LLM instead would have been ~6K more calls (~8h on the local server).
+    The labeller also over-labels: it calls unreadable text "bible" and keyword-free
+    news religious (a Bali-bombing report -> islamic, a Pius XI encyclical -> christian),
+    so audit religious counts are an upper bound and junk chunks are excluded from them.
+
+- id: F94
+  status: established
+  claim: >
+    The same not-the-language contamination exists beyond ace: dataset/clean/mak/mono.jsonl
+    is 5.5% off-language (Kunama, an Eritrean language, plus name-list spam) and
+    ban_hq_200k is 3.5% (Nahuatl, plus unsegmented Kawi manuscript text). ban_clean_v6 is
+    clean at 0.1%, and min/bug real_v4 at 0.0%.
+  where: autoresearch/experiments/results/S2_22_vocab_contamination.json, src/scaleres/dataprep/screen_vocab_contamination.py
+  detail: >
+    Same vocab_rate < 0.25 screen as F89, with a held-out fifth of each language's trusted
+    text scored as the screen's own false-positive floor: mak 0.1%, ban 1.1%, ace/min/bug
+    0.0%. Without that floor the numbers are uninterpretable, which is exactly why the cbn
+    run (floor 5.5%, 737-word vocabulary) was thrown out and replaced by F95's marker test.
+    Trusted text is human-translated or hand-made sources only, never eval sets. ban's
+    flagged remainder is largely Kawi/Old Javanese palm-leaf transliteration written
+    without spaces -- arguably in-scope for Balinese, so 0.1% is an upper bound.
+
+- id: F95
+  status: provisional
+  claim: >
+    The Cirebonese corpora are mostly Javanese by measurement, not just by annotation:
+    cbn_clean_v3_train is 84% Javanese by chars and cbn_expanded_v4_train 74%, with only
+    11% and 20% Cirebonese-leaning.
+  where: autoresearch/experiments/results/S2_22_vocab_contamination.json
+  detail: >
+    Log-odds markers from the 300 hand-annotated Cirebonese sentences
+    (dataset/annotation/cbn_sample_300) against a 4,000-article Javanese Wikipedia sample
+    (streamed, not stored); each paragraph goes to whichever marker set it hits more.
+    Controls: trusted Cirebonese classifies 96% cirebonese, jv Wikipedia 93% javanese.
+    Repeated with markers restricted to each side's 400 most frequent tokens, to blunt the
+    genre gap between an encyclopedic jv sample and a narrative cbn sample -- same answer
+    (84% / 74%). PROVISIONAL: Cirebonese is often written in a Javanese-like register, so
+    "Javanese-leaning" is not proof a paragraph is not Cirebonese, and the trusted side is
+    one 300-sentence sample. It agrees with the human annotation behind the Arm C finding.
+
+- id: F96
+  status: established
+  claim: >
+    The Cendol wikipedia_min task pool is 1.43M rows over only 233K distinct responses --
+    91% bot-generated species/asteroid stubs, one asteroid stub repeated 102,822 times.
+    Deduplicating the low-resource task pools cuts min from 1.69M rows to 144K.
+  where: src/scaleres/dataprep/cap_lowres_task_pool.py, autoresearch/experiments/results/S2_20_cap_lowres_task_pool.json
+  detail: >
+    lowres_task_v2 keeps <=3 rows per payload preferring distinct templates, 1 row per
+    wiki_t2t response, and caps stubs at 25% of that source. nusaparagraph carried ~15
+    templated rows per paragraph -> 3. Result: min 1,691,505 -> 144,132, mak 156,412 ->
+    62,095, ban 98,757 -> 40,457, bug 53,574 -> 35,881, ace 32,238 -> 14,244. v1 is kept.
+    Anything counting "task rows available per language" before this is counting templates.
+
+- id: F97
+  status: established
+  claim: >
+    Makassarese has essentially no usable non-religious monolingual text. Its whole corpus
+    is 119 documents / 1.5 MB, of which 72% is Christian (mostly Bible) and 16% Islamic;
+    after the same caps the other languages get, 0.20 MB survives -- about 56K tokens.
+    mak's real assets are its 9,949 human parallel pairs, 9,257 dictionary pairs and 62K
+    task rows, not its corpus.
+  where: autoresearch/experiments/results/S2_18_real_v4_mak.json, dataset/cpt/mak_real_v4_train
+  detail: >
+    Confirms the F21/F24 Gate G1 verdict with a measurement rather than an estimate: 82% of
+    mak chunks hit the religious keyword prefilter before any labelling. The corpus is also
+    5.5% off-language (F94, Kunama). ALSO A METHOD FINDING: the S2.18 char n-gram classifier
+    that scores the prefilter-skipped mass must be gated on its own audit. With 90% religious
+    training labels, mak's classifier called EVERY secular audit chunk religious (group
+    accuracy 0.477, false-positive share 1.0) and the cap then deleted most of what was left.
+    build_real_v4 now discards a classifier below CLF_MIN_ACCURACY 0.85 or above
+    CLF_MAX_FALSE_POSITIVE 0.10 and falls back to the model's own labels; min (0.98/0.006),
+    ace (0.904/0.073) and bug (0.946/0.026) pass unchanged. A classifier trained on a
+    prefiltered sample inherits the prefilter's base rate -- always score it on the
+    population it will be applied to.
+
+- id: F98
+  status: provisional
+  claim: >
+    An untuned local model already writes min, ace and bug when given lexicon hints, which
+    is NOT how Cirebonese behaved (F61: every available generator failed the pilot and only
+    LoRA CPT fixed it). Measured as language shift from the Indonesian source towards the
+    human translation on the weighted lexicon: min 0.91, ace 0.97, bug 1.16 of the way,
+    where 1.0 is as target-like as the human reference.
+  where: autoresearch/experiments/results/S2_23_pilot_translation_gate.json, research/pilot_translation_gate.py
+  detail: >
+    150 held-out Indonesian->target human pairs per language, translated by the local
+    Qwen3.8-27B in two arms (with and without a <lexicon> block of up to 25 entries).
+    chrF against the human reference, with copying the Indonesian source as the floor:
+    min copy 65.83 / plain 61.51 / hint 72.45; ace 15.92 / 19.05 / 28.45; bug 50.33 /
+    28.17 / 50.01. THE LEXICON IS WHAT DOES IT -- without hints min and bug both score
+    BELOW simply copying the Indonesian (language shift min 0.69, bug 0.10).
+    chrF alone cannot decide this: bug's hint arm only ties the copy baseline, yet its
+    weighted-lexicon score (0.145) exceeds the human reference (0.122), because
+    nusa-translation Buginese is itself heavily Indonesian-lexified. Read the pair.
+    CAVEATS: this is an untuned instruction model, not a tuned generator, and a pilot is
+    not a corpus -- F83 found CPT is what decided Balinese generation quality. References
+    are public datasets the model may have seen. ace has no Indonesian-source human pairs
+    (its human tier is English-source oldi_seed), so its references are dictionary example
+    phrases and its absolute chrF is not comparable to the others.
+
+- id: F99
+  status: established
+  claim: >
+    The bug and mak lexicons are written in a notation the languages are not written in:
+    12% of bug headwords and 24% of mak carry schwa/glottal/IPA characters, and another 11%
+    and 25% are in Lontara script. Unfolded they cannot match running text, and a model given
+    them as translation hints copies the notation into its own output.
+  where: src/scaleres/dataprep/build_generation_dicts.py, autoresearch/experiments/results/S2_24_generation_dicts.json
+  detail: >
+    Caught twice in one day. First as a false alarm: mined ind->bug pairs looked 0.23
+    precise against the dictionary, when pairs like hari->esso were being scored against the
+    dictionary's "esso" and marked wrong. Then for real, when the first bug pilot emitted
+    "Ri okko e..." -- the schwa came from the hint block -- and lost 8 chrF (42.05 -> 50.01
+    after folding). Folding also moved mak's s_lexicon margin from +0.04 to +0.10 and its
+    mined-pair agreement from 0.20 to 0.41. min (1.5%) and ace (0.2%) are unaffected.
+    Any use of these lexicons -- prompt hints, s_lexicon, the F89 vocabulary screen --
+    must fold first (fold_ortho) and drop the non-Latin entries.
+
+- id: F100
+  status: established
+  claim: >
+    The S2.18 target-vocabulary screen removed three quarters of the romanised Korean in the
+    Acehnese corpus and then STRUCTURALLY could not remove the rest: ace_real_v3 is 6.06% Korean
+    by chars, ace_real_v4 -- the corpus previously recorded as clean -- is still 1.59%. A
+    separate marker screen (S2.25) cuts that to 0.14% in ace_real_v5.
+  where: src/scaleres/dataprep/screen_offlanguage.py, autoresearch/experiments/results/S2_25_offlanguage_markers.json, autoresearch/experiments/results/S2_18_real_v5_ace.json
+  detail: >
+    Measured with 172 romanised-Korean markers seeded from Hangul-bearing documents and
+    validated at ZERO false positives on 6,472 gold and trusted Acehnese texts (FLORES+/NusaX
+    ood_clean plus human parallel targets; max marker rate exactly 0.0000). Holds at stricter
+    cuts: 1.42% at >=5% marker rate, 0.96% at >=10%.
+    WHY THE VOCABULARY SCREEN CANNOT DO THIS: all 4,381 surviving Korean chunks sit AT OR JUST
+    ABOVE MIN_VOCAB 0.25 (min 0.250, p10 0.250, median 0.300). They pile against the threshold
+    rather than sneaking past it, because romanised Korean shares its highest-frequency
+    syllables with Acehnese function words -- geu, nan, nal, han, neo, neun, eun, keu, hana,
+    mot, man, sok, mam, nun. That is the same collision that made GlotLID read Korean as
+    Acehnese (F89), so vocab_rate is not an independent check on it and raising the threshold
+    would delete real Acehnese first. The earlier "ace real_v4 0.7% off-language" figure was
+    the screen grading its own homework.
+    TWO METHOD TRAPS, both hit and fixed while building the screen: (1) Hangul PRESENCE is not
+    evidence -- genuine Minangkabau and Balinese Wikipedia articles quote Korean names in
+    Hangul, and a presence test dropped them; require a Hangul character share (>=5%) instead.
+    (2) trusted_reference came back EMPTY for ban and cbn (no dictionary, no parallel set), so
+    no colliding markers were struck and Korean "sarang" (love) flagged genuine Balinese
+    articles about bee NESTS; TRUSTED_EXTRA now supplies a striking reference, split 70/30
+    against the validation half. After both fixes every other corpus is clean of Korean:
+    min 0.01%, bug 0.01%, mak 0.00%, ban 0.00-0.02%, cbn 0.04-0.10%.
+    Residual 0.14% in v5 is the deliberate price of striking the 11 markers that are also real
+    Acehnese words; removing it would require deleting genuine text. Dictionaries of all four
+    languages are clean (zero Hangul, zero CJK), as are ace_v3 parallel, Aya MT and the task
+    pools -- ace_v1 MINED parallel was 3.1% Korean but the S2.19 QC already removed it.
+
+- id: F101
+  status: established
+  claim: >
+    34.4% of the Minangkabau dictionary is identity pairs (headword == its Indonesian gloss),
+    54.9% within its largest source minangNLP -- but excluding them changes the corpus screen
+    by NOTHING, because min's target vocabulary comes from its 144K human parallel targets,
+    not from the dictionary.
+  where: dataset/dict/min/combined_v1.jsonl, src/scaleres/dataprep/screen_neighbour.py
+  detail: >
+    6,665 of 19,384 min entries are identity, against ace 0.9%, bug 1.3%, mak 0.8% -- min is
+    the outlier by ~30x. The identity headwords are Indonesian function words and Wikipedia
+    taxobox boilerplate (di, dari, dan, dalam, bagian, spesies, kelas, famili, ordo, filum,
+    arthropoda, insecta), so minangNLP is substantially a Wikipedia scrape rather than a lexicon.
+    Dropping them cuts dictionary headword types 14,365 -> 9,032 (-37%) but the vocabulary only
+    110,039 -> 109,706 (-0.3%) and the flagged share not at all: the dictionary contributes ~300
+    types the parallel text does not already have. So the identity pairs were never the reason a
+    vocabulary screen cannot see Indonesian in min -- the reason is that Minangkabau genuinely
+    shares its vocabulary with Indonesian, which no membership test can separate (phase59).
+    The phase59 discriminative WEIGHTS are unaffected (a word equally frequent in both gets
+    w~0), which is why min's weighted margin is +0.645 while its membership margin is +0.115;
+    prefer the weighted score for anything min-vs-Indonesian, and exclude identity pairs when
+    a min vocabulary is used for language identification.
+
+- id: F102
+  status: established
+  claim: >
+    The min and ace eval floors contain untranslated Indonesian, and it silently collapsed a
+    language-identity threshold to detect nothing at all.
+  where: dataset/eval/min/ood_clean, dataset/eval/ace/ood_clean, autoresearch/experiments/results/S2_26_neighbour_screen.json
+  detail: >
+    Share of scorable ood_clean items that are fully Indonesian (marker score <= -0.9):
+    min FLORES+/dev 4.4%, FLORES+/devtest 2.6%; ace NusaX-senti 5.7% fully and 18.6%
+    Indonesian-like, ace FLORES+ 6.9-7.4% Indonesian-like but 0% fully; bug 0-0.3% (clean).
+    Examples labelled Minangkabau: "Armada ini dipimpin oleh Olaf Trygvasson, seorang Norwegia
+    dengan ambisi untuk merebut kembali negaranya dari dominasi Denmark" and "Pola pemikiran
+    konvergen adalah teknik pemecahan masalah" -- Indonesian adalah, not Minangkabau adolah.
+    HOW IT BIT: the neighbour screen sets its threshold at the 2% quantile of gold target text.
+    With eight Indonesian items inside gold min, the threshold collapsed to -1.0 and the screen
+    reported "0.00% Indonesian" while its detection rate on KNOWN Indonesian was 0.0%. Excluding
+    gold items at or below -0.9 (and reporting the count, never silently) restores it to
+    threshold 0.0 and 100% detection. ALWAYS report a screen's detection rate on known positives
+    beside any corpus number; without it a clean result is unfalsifiable.
+    This also weakens the eval floors themselves: a model that copies Indonesian scores partly
+    correct on them. bug is unaffected; ace's NusaX-senti split is the worst.
+
+- id: F103
+  status: provisional
+  claim: >
+    Measured against Indonesian rather than against "some other language", every expansion
+    corpus carries Indonesian: ace_real_v4 9.49%, mak 8.11%, bug 4.54%, min 3.42% of chars --
+    larger than the Korean contamination that prompted the check.
+  where: src/scaleres/dataprep/screen_neighbour.py, autoresearch/experiments/results/S2_26_neighbour_screen.json
+  detail: >
+    Log-odds markers between the target and Indonesian, drawn from the top 1200 tokens (a
+    closed-class proxy, so the test measures grammar not topic), fitted on human parallel
+    targets vs the Indonesian SOURCE side of the same pairs (domain-matched) plus an
+    independent Indonesian corpus. Detection on held-out Indonesian is 100% for min/bug/mak
+    and 99.9% for ace, so these are measurements rather than lower bounds -- unlike the first
+    min run (F102).
+    PROVISIONAL because the flagged material differs in kind by language and I verified it by
+    reading samples: ace's is genuine Indonesian web text ("Posts Tagged Bandara Kuala Namu /
+    Informasi Transportasi Darat") and is real contamination, though 28.1% of ace is unscorable
+    so the true figure may be higher; bug's is CODE-MIXED rather than contaminated -- its
+    largest source prosa-text/nusa-translation splices Buginese content words into Indonesian
+    sentence frames ("Pikirkan tentang 6.867 stasiun, 7.500 lokomotif, lebih fole 280.000
+    gerbong penumpang sibawa gerbong barang"), which independently explains why bug's human
+    reference scored 0.122 on the weighted lexicon against ace's 0.500 in the F98 pilot;
+    mak's 8.11% is mostly real junk (Kunama, English word-game spam, Indonesian lyric and
+    guitar-chord sites) but ~1 in 4 sampled hits was genuine Makassarese verse scoring just
+    under the threshold, so mak's figure is the least reliable of the four.
+    Do not apply this as a drop filter without deciding per language what code-mixing means
+    for the training objective; it is currently a measurement, not a screen.
+
+- id: F104
+  status: established
+  claim: >
+    The min/ace/bug tokenizers (tokenizers_v7) are usable -- content words and affixed forms
+    stay whole (Minangkabau, Acèh, mappakei, mappallebbangengngi) -- but their longest vocabulary
+    entries expose residual junk no screen removed, and bug's tokenizer compresses Indonesian
+    almost as well as Buginese.
+  where: src/scaleres/training/build_expansion_tokenizers.py, autoresearch/experiments/results/S2_27_expansion_tokenizers.json
+  detail: >
+    Gold (eval-floor) bytes/token at 8k/16k/32k: min 3.93/4.39/4.80, ace 3.64/4.03/4.44,
+    bug 3.54/3.89/4.20. Indonesian-over-gold compression ratio at 16k: min 0.81, ace 0.82,
+    bug 0.91 -- the bug ratio is the code-mixing of F103 showing up in the vocabulary.
+    Junk visible as vocabulary entries: min has 64x repeated-CJK-character tokens and Latin
+    insect family names (Ceratopogonidae, Dolichopodidae) -- 7.1% of min chars are taxonomy
+    stubs, spread over MADLAD/KoPI/fish-food/HPLT/Wikipedia, i.e. the bot-generated species
+    articles of min Wikipedia recirculating through web crawls. ace has Russian spam written
+    in mixed Cyrillic/Latin homoglyphs (0.15% of chars) plus German/Dutch/French single words;
+    bug 0.14% homoglyph Russian and 0.03% Chinese classifieds. All small by chars; the
+    taxonomy stubs are the only one large enough to shape a model.
+
+- id: F105
+  status: established
+  claim: >
+    After every earlier screen, ace was still ~8% French/Dutch furniture and car keyword spam,
+    and min ~6% Wikipedia bot stubs. The spam survived because `meuble` is a genuine Acehnese
+    headword (meuble-ble, meubloe), so it passed the vocabulary screen; a list with no
+    function words gives a function-word screen nothing to catch.
+  where: src/scaleres/dataprep/clean_residual.py, autoresearch/experiments/results/S2_28_clean_residual_*.json
+  detail: >
+    What worked: foreign markers must outnumber the target's own distinctive markers (S2.26's
+    target-vs-Indonesian set), with >=2 foreign hits. Spam has zero target markers; a Buginese
+    sentence naming "Wedding Crashers" has many. A bare rate threshold cannot work -- in ace even
+    low-density hits are spam, in bug they are genuine text naming a film.
+    False-positive traps found and fixed on gold/corpus reading: (1) bug nusa-translation quotes
+    Russian/Chinese names in native script, >5% of letters in a one-sentence article, so
+    foreign-script share alone dropped 0.49% of genuine bug; (2) genuine Acehnese gold text types
+    Cyrillic U+0450 for e-grave; (3) a single `prix` flagged "Grand Prix Hungaria".
+    Homoglyph spam (a single word mixing Cyrillic and Latin) is the clean signal for disguised
+    Russian and for Indonesian ads written "bеnаr mudаh"; genuine quoting never mixes inside a word.
+    Letter runs (hhhhhhhh) are collapsed, not dropped -- the largest hit was an 80K-char
+    Acehnese forum dump. The tokenizer vocabulary is a cheap audit: min insect-family tokens
+    went 30 -> 1, ace foreign-script tokens 48 -> 16 between tokenizers_v7 and v8.
+
