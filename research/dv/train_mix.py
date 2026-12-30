@@ -35,6 +35,9 @@ WARMUP, WD, BETAS = 0.02, 0.1, (0.9, 0.95)
 MIN_WARMUP = 100
 # v1: proxy lr 1e-3, warmup 2% (seed instability: ace 495/502/854). v2: lr 6e-4, warmup max(100, 2%).
 RECIPE = "v2"
+# Commit this code was deployed from (written by deploy.sh); stored in every result.
+_cv = S4 / "dv" / "CODE_VERSION"
+CODE_VERSION = _cv.read_text().strip() if _cv.exists() else "unknown"
 
 
 def load_comp(lang, comp):
@@ -187,7 +190,7 @@ def train(spec_path):
             print(f"[{spec['name']}] step {step}/{steps} loss {loss.item() * s['accum']:.4f} "
                   f"{(time.time() - t0) / 60:.1f} min", flush=True)
     secs = time.time() - t0
-    res = {"recipe": RECIPE, "spec": spec, "data": meta, "total_tokens": total, "steps": steps,
+    res = {"recipe": RECIPE, "code": CODE_VERSION, "spec": spec, "data": meta, "total_tokens": total, "steps": steps,
            "params": nparams, "train_seconds": round(secs, 1), "loss_log": log,
            "host_gpu": os.environ.get("CUDA_VISIBLE_DEVICES")}
     for comp in ("eval_dev", "eval_test"):
