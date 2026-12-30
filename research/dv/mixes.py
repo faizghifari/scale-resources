@@ -3,6 +3,7 @@
   mixes.py d2 LANG                 10 buckets = reallm quintile x score half; R1 + 8M from bucket (smallest cbn bucket is 8.9M), 2 seeds
   mixes.py d3 LANG SIGNAL [N]      N random mixtures (default 24) at a fixed 50M-token total, 1 seed
   mixes.py fit [SIGNAL]            fit + leave-one-out the mixture->dev log-ppl regression per language
+  mixes.py validate                queue each language's predicted-best mixture, 2 seeds (45_val_*)
 
 D3 components (weights w, Dirichlet(1) sample, sum 1, total T = 50M tokens):
   real   -> repeats = w*T / real_tokens, capped at 4 (the measured repetition limit);
@@ -121,8 +122,10 @@ def feats_of(w, rtok):
 
 
 def fit(signal=None):
-    """Per language: ridge on mixture features -> dev log-ppl; LOO error; predicted optimum."""
+    """Per language: ridge on mixture features -> dev log-ppl; LOO error; predicted optimum.
+    Returns {lang: {"pred_ppl", "weights", "signal", "loo_spearman"}}."""
     from sklearn.linear_model import RidgeCV
+    out = {}
     for lang in ["ban", "cbn", "min", "ace", "bug"]:
         pf = D / f"d3_plan_{lang}.json"
         if not pf.exists():
@@ -135,6 +138,7 @@ def fit(signal=None):
                 continue
             r = json.loads(rf.read_text())
             X.append(feats_of(r["spec"]["mix_weights"], rtok))
+            sig = r["spec"]["mix_signal"]
             y.append(np.log(r["eval_dev"]["ppl"]))
         if len(y) < 8:
             print(lang, "only", len(y), "mixtures done")
@@ -159,6 +163,24 @@ def fit(signal=None):
         print(f"{lang}: n={len(y)} LOO spearman {rho:.3f}  LOO MAE {np.abs(loo - y).mean():.4f} log-ppl  "
               f"observed best {np.exp(y.min()):.1f}  predicted best {np.exp(best[0]):.1f} at "
               + ", ".join(f"{k}={v:.2f}" for k, v in best[1].items()))
+        out[lang] = {"pred_ppl": float(np.exp(best[0])), "weights": best[1], "signal": sig,
+                     "loo_spearman": float(rho), "n": len(y)}
+    return out
+
+
+def validate():
+    """Queue each language's predicted-best mixture (2 seeds) to test the predictor directly."""
+    res = fit()
+    for lang, v in res.items():
+        files = {k: f"sel/d3_{lang}_{v['signal']}_{k}.npy" for k in ("sg", "sm", "sb")}
+        comps, wr = mix_components(lang, v["weights"], files, real_tokens(lang))
+        for seed in (0, 1):
+            name = f"45_val_{lang}_best_s{seed}"
+            spec = {"name": name, "lang": lang, "size": "proxy", "seed": seed, "save": False,
+                    "components": comps, "mix_weights": wr, "mix_signal": v["signal"],
+                    "predicted_dev_ppl": v["pred_ppl"]}
+            (D / "queue" / f"{name}.json").write_text(json.dumps(spec))
+        print("queued", lang, f"predicted {v['pred_ppl']:.1f}", comps)
 
 
 if __name__ == "__main__":
