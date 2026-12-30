@@ -36,7 +36,8 @@ whether the generator drifted.
 
 A sixth gate, PROMPT LEAK, applies to every language: the CPT'd generator sometimes
 writes its own chat template or system instruction into the output (found
-2026-12-29, ~0.1% of docs in the ban and cbn corpora filtered before that date).
+2026-12-29, ~0.1% of docs in the ban and cbn corpora filtered before that date; a
+second family, the echoed user-message scaffolding, added 2026-12-30).
 
 min / ace / bug have no s_disc and no LID accept-list, so gates 4 and 5 differ:
   4. GlotLID top label must be the target (no probability bar: real ace text sits
@@ -87,13 +88,21 @@ LEAK = re.compile(
     r"BUKAN (?:bahasa|basa) Jawa standar|"
     r"gaya alami (?:lan|dan|tur) bervariasi|Jawa \w+ Solo/Yogya|4-8 sentences|"
     r"(?i:\bteks (?:bahasa |basa )?indon[eé]sia\b[^.\n]{0,60}\bkonteks\b)|"
-    r"(?i:terje?mah\w*[^.\n]{0,30}\bkalimat (?:demi|per|antawis) kalimat)")
+    r"(?i:terje?mah\w*[^.\n]{0,30}\bkalimat (?:demi|per|antawis) kalimat)|"
+    # Second family (found 2026-12-30): the user-message scaffolding echoed back --
+    # "Kosakata bantu (Indonesia -> X)", "Contoh kalimat paralel ..., perhatikan gaya lan
+    # tata bahasane", "Contoh tulisan asli ... (perhatikan gayanya saja, JANGAN disalin)".
+    # Every sampled match in all 5 languages was scaffolding.
+    r"(?i:kosakata bantu|contoh (?:kalimat|ukara) paralel|contoh tulisan asli|"
+    r"jangan disalin|perhat\w* gaya\w* (?:saja|lan tata|dan tata|tur tata)|"
+    r"\((?:basa |bahasa )?indon[eé]sia\s*(?:→|->|—>|-->)\s*(?:basa |bahasa )?\w+\))")
 
 # Every LEAK alternative contains one of these (lowercased). Checking them first is
 # several times faster than running the regex over every document.
 LEAK_HINTS = ("cutting knowledge", "today date", "<|", "penulis bahasa", "tugasmu", "satu",
               "hanya", "kantos", "aturan ketat", "bukan", "onteks", "kalimat", "ukara",
-              "gaya alami", "solo/yogya", "4-8 sentences")
+              "gaya alami", "solo/yogya", "4-8 sentences", "kosakata bantu", "tulisan asli",
+              "jangan disalin", "gaya", "indon")
 
 
 def has_leak(text: str) -> bool:
