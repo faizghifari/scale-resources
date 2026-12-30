@@ -3122,3 +3122,40 @@ findings:
     Acehnese forum dump. The tokenizer vocabulary is a cheap audit: min insect-family tokens
     went 30 -> 1, ace foreign-script tokens 48 -> 16 between tokenizers_v7 and v8.
 
+- id: F106
+  status: established
+  claim: >
+    The generators also echo the USER-message scaffolding (dictionary hints, parallel examples,
+    style anchors), not only the system prompt; the 2026-12-29 leak filter missed all of it.
+    cbn 0.7% of docs, ban ~0.25%, min 0.10%, ace 0.08%, bug 0.03%.
+  where: src/scaleres/dataprep/filter_synthetic.py (LEAK, second block)
+  detail: >
+    Found by reading annotation passages, not by any screen. Every sampled match in all five
+    languages was scaffolding; zero hits on ~640K real, eval and Javanese documents.
+
+- id: F107
+  status: provisional
+  claim: >
+    Synthetic pools are heterogeneous enough to select from in every language, but the
+    direction of the "real-likeness" signal flips: low loss under a real-only proxy picks the
+    BEST third for cbn and the WORST third for ban, min, ace and bug.
+  where: research/dv/results/25_d1_*, research/dv/analyze.py d1
+  detail: >
+    Proxy 17M, real x1 + 25M from a tercile, 2 seeds vs 3 random seeds (seed sd 0.5-1.1%).
+    cbn: ml good third -11%, bad +22% dev ppl; every signal works. ace/bug: ml good -2.2/-1.9%.
+    reallm "real-like" third: ban +6.1%, min +1.7%, ace +3.1%; least real-like third better
+    (ban -3.1%, min -2.7%). Likely cause: the real corpora are domain-skewed (ace/bug about half
+    Bible) while the eval floors are out of domain. Provisional: proxy scale, dev halves small
+    for ban/min/ace (~6-8K tokens).
+
+- id: F108
+  status: provisional
+  claim: >
+    Token for token, synthetic text beats real neighbour text (Indonesian; Javanese for cbn)
+    as an addition to real target data in 4 of 5 languages; ban ties.
+  where: research/dv/results/15_w1v2_*, 20_w1_*_R1_N25
+  detail: >
+    Proxy 17M, real x1 + 25M. Dev ppl synthetic vs neighbour: cbn 189 vs 357, ace 539 vs 748,
+    bug 452 vs 538, min 290 vs 322, ban 472 vs 470. Neighbour cell is one seed. Cuts against
+    the earlier single-language 42x neighbour claim; to be checked at 125M (S4 E1).
+

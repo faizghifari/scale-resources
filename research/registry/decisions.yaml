@@ -323,3 +323,16 @@ decisions:
   because: >
     Decided by the user. ace's 9.5% is plain Indonesian web text. bug's 4.5% is code-mixing
     inside its largest source and was judged not significant enough to act on yet.
+
+- id: D15
+  question: >
+    Keep the second prompt-leak family in the data-value pool as a known residual defect?
+  status: decided
+  decided_on: 2026-12-30
+  recommendation: >
+    No. Remove it from synthetic_clean and exclude it from every mix after D1; keep only a
+    per-document flag (feat column `leak`) for the side analysis of which signals catch it.
+  because: >
+    Decided by the user. Clean corpora should be clean; at 0.03-0.7% of docs it is too rare to
+    be a useful planted defect; and it carries Indonesian, blurring synthetic vs neighbour.
+

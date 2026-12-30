@@ -19,7 +19,7 @@
 # done with no evidence path is a task that will be re-litigated later.
 
 meta:
-  updated: 2026-11-09
+  updated: 2026-12-30
   board: "Five-language synthetic-data scale-up"
 
 stages:
@@ -30,6 +30,7 @@ stages:
   S4: {title: "The distance gradient",            gate: "Neighbour effect per language reported against seed noise."}
   S5: {title: "Arm E -- factorised A x C",        gate: "Matched-token CPT on OOD ppl + blind fluency. No new filter may serve as a gate."}
   S6: {title: "Two model tracks",                 gate: "Both tracks on the same eval set with the same baselines."}
+  DV: {title: "Data value + annotation economics", gate: "Selection beats random by more than seed noise, and the mixture predictor ranks held-out mixtures (LOO) before any 125M confirmation."}
 
 tasks:
 
@@ -552,7 +553,12 @@ tasks:
   stage: S4
   lane: gpu
   title: "Distance gradient -- 4 languages x 4 cells"
-  status: todo
+  status: doing
+  progress: >
+    E0 done 2026-12-30 on taco /root/s4 (5 languages: ban, cbn, min, ace, bug; decontaminated,
+    eval floors split dev/test). Proxy (17M) R1 + 25M: synthetic beats equal Indonesian/Javanese
+    in 4 of 5 (ban ties). E1 proxy cells done; leak-free reruns (31_e1pc) queued; 125M grid held.
+  evidence: research/plan_S4_distance_gradient_2026-12.md
   effort: weeks
   delegate: lead
   blocked_by: [S2.1, S2.4]
@@ -1141,4 +1147,59 @@ tasks:
   note: >
     src/scaleres/dataprep/clean_residual.py. See F105 for the three false-positive traps
     (quoted names in native script, Cyrillic e-grave in Acehnese, one-word names like Grand Prix).
+
+- id: S2.30
+  stage: S2
+  lane: cpu
+  title: Remove the second prompt-leak family from synthetic_clean
+  status: done
+  progress: >
+    complete 2026-12-30 -- echoed user-message scaffolding ("Kosakata bantu (Indonesia -> X)",
+    "Contoh kalimat paralel", "JANGAN disalin"); cbn 0.7%, ban ~0.25%, min 0.10%, ace 0.08%,
+    bug 0.03% of docs. Removed docs appended to each dir's removed_prompt_leak.jsonl.
+  evidence: src/scaleres/dataprep/filter_synthetic.py
+  effort: hours
+  delegate: lead
+  note: >
+    Derived mixes built before 2026-12-30 (dataset/cpt/ban107_mix_* etc.) still carry both leak
+    families: rebuild before training on them. See F106, D15.
+
+- id: DV1
+  stage: DV
+  lane: gpu
+  title: D1 heterogeneity gate -- best vs worst tercile by four signals, 5 languages
+  status: done
+  progress: >
+    80 proxy runs, 2 seeds each, vs 3 random seeds. Heterogeneity everywhere; see F107.
+  evidence: research/dv/analyze.py
+  effort: hours
+  delegate: lead
+
+- id: DV2
+  stage: DV
+  lane: gpu
+  title: D2 bucket values and D3 random mixtures (24 per language) + mixture regression
+  status: doing
+  progress: >
+    queued 2026-12-30: 100 D2 runs (reallm quintile x score half, 8M each, 2 seeds) and 120 D3
+    runs (50M total, Dirichlet over real/good/mid/bad thirds/neighbour; signal ban/min reallm,
+    cbn/ace/bug ml). Leak docs excluded.
+  evidence: research/dv/mixes.py
+  effort: days
+  delegate: lead
+
+- id: DV3
+  stage: DV
+  lane: analysis
+  title: Annotation batch b1 -- 250 items per language, one annotator each
+  status: doing
+  progress: >
+    HTML pages built 2026-12-30 (200 stratified synthetic, 30 real controls, 20 repeats);
+    ready to send to annotators; results wanted by ~2027-01-02.
+  evidence: research/dv/annotation/
+  effort: days
+  delegate: lead
+  note: >
+    Answer keys and pages are git-ignored (public repo, corpus text). Analysis: repeat
+    agreement, real-vs-synthetic gap, timing, quality model, sampling-strategy simulation.
 
