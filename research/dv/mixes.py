@@ -4,6 +4,10 @@
   mixes.py d3 LANG SIGNAL [N]      N random mixtures (default 24) at a fixed 50M-token total, 1 seed
   mixes.py fit [SIGNAL]            fit + leave-one-out the mixture->dev log-ppl regression per language
   mixes.py validate                queue each language's predicted-best mixture, 2 seeds (45_val_*)
+  mixes.py al ROUND                refit on every finished mixture run; queue a trust-region "safe" and an
+                                   two "explore" picks per language, 2 seeds (46_alROUND_*)
+  mixes.py rep [SEED]              second seed of every D3 mixture (48_d3rep_*)
+  mixes.py transfer [K]            K D3 mixtures per language spread over the observed range, at 125M (60_tr_*)
 
 D3 components (weights w, Dirichlet(1) sample, sum 1, total T = 50M tokens):
   real   -> repeats = w*T / real_tokens, capped at 4 (the measured repetition limit);
@@ -121,6 +125,12 @@ def feats_of(w, rtok):
     return [w["real"], w["sg"], w["sm"], w["sb"], w["neigh"], np.log1p(r), r ** 2]
 
 
+def feats2(w, rtok):
+    """fit2 features: weights + log(1+real repeats). Dropping D3's r**2 term lowered grouped-LOO error
+    (ban 0.050 -> 0.039 log-ppl, others equal) and stops the optimiser chasing the repeat cap."""
+    return [w["real"], w["sg"], w["sm"], w["sb"], w["neigh"], np.log1p(w["real"] * T / rtok)]
+
+
 def fit(signal=None):
     """Per language: ridge on mixture features -> dev log-ppl; LOO error; predicted optimum.
     Returns {lang: {"pred_ppl", "weights", "signal", "loo_spearman"}}."""
@@ -181,6 +191,135 @@ def validate():
                     "predicted_dev_ppl": v["pred_ppl"]}
             (D / "queue" / f"{name}.json").write_text(json.dumps(spec))
         print("queued", lang, f"predicted {v['pred_ppl']:.1f}", comps)
+
+
+KEYS = ["real", "sg", "sm", "sb", "neigh"]
+
+
+def collect(lang):
+    """Every finished proxy run of `lang` that carries mix_weights (D3, validation, AL rounds, replicates).
+    Returns X (features), W (realised weights), y (dev log-ppl), groups (mixture id, seeds share one)."""
+    rtok = real_tokens(lang)
+    X, W, y, g, sig = [], [], [], [], None
+    for rf in sorted((D / "results").glob("*.json")):
+        r = json.loads(rf.read_text())
+        if not isinstance(r, dict):              # d3_plan_*.json lists
+            continue
+        s = r.get("spec", {})
+        if s.get("lang") != lang or s.get("size") != "proxy" or "mix_weights" not in s:
+            continue
+        X.append(feats2(s["mix_weights"], rtok))
+        W.append([s["mix_weights"][k] for k in KEYS])
+        y.append(np.log(r["eval_dev"]["ppl"]))
+        g.append(s.get("mix_id", s["name"].rsplit("_s", 1)[0]))
+        sig = s["mix_signal"]
+    return np.array(X), np.array(W), np.array(y), np.array(g), sig, rtok
+
+
+def _ridge():
+    from sklearn.linear_model import RidgeCV
+    return RidgeCV(alphas=np.logspace(-4, 2, 13))
+
+
+def fit2(lang, n_boot=64, n_cand=20000):
+    """Grouped-LOO check, then a bootstrap ensemble over mixtures; candidates restricted to a trust
+    region (L1 weight distance to the nearest trained mixture <= median nearest-neighbour distance).
+    safe = argmin(mean + sd) inside it; explore1/explore2 = argmin(mean - sd) inside twice that radius,
+    at least tau/2 from every trained mixture and from the picks before them."""
+    from scipy.stats import spearmanr
+    X, W, y, g, sig, rtok = collect(lang)
+    ug = np.unique(g)
+    loo = np.empty_like(y)
+    for u in ug:
+        te = g == u
+        loo[te] = _ridge().fit(X[~te], y[~te]).predict(X[te])
+    gm = {u: y[g == u].mean() for u in ug}
+    rho = spearmanr([loo[g == u].mean() for u in ug], [gm[u] for u in ug]).correlation
+    Wg = np.array([W[g == u][0] for u in ug])
+    nn = np.array([np.sort(np.abs(Wg - w).sum(1))[1] for w in Wg])
+    tau = float(np.median(nn))
+    rng = np.random.default_rng(0)
+    cand, cf = [], []
+    for _ in range(n_cand):
+        _, wr = mix_components(lang, dict(zip(KEYS, rng.dirichlet(np.ones(5)))), {"sg": "", "sm": "", "sb": ""}, rtok)
+        cand.append(wr)
+        cf.append(feats2(wr, rtok))
+    cf = np.array(cf)
+    cw = np.array([[w[k] for k in KEYS] for w in cand])
+    dist = np.min(np.abs(cw[:, None, :] - Wg[None, :, :]).sum(2), 1)
+    preds = []
+    for _ in range(n_boot):
+        pick = rng.choice(ug, len(ug), replace=True)
+        ix = np.concatenate([np.where(g == u)[0] for u in pick])
+        preds.append(_ridge().fit(X[ix], y[ix]).predict(cf))
+    preds = np.array(preds)
+    mu, sd = preds.mean(0), preds.std(0)
+    out = {"lang": lang, "signal": sig, "n_runs": len(y), "n_mix": len(ug), "loo_spearman": float(rho),
+           "loo_mae": float(np.abs(loo - y).mean()), "tau": tau,
+           "observed_best": float(np.exp(min(gm.values()))),
+           "observed_best_mix": min(gm, key=gm.get)}
+    chosen = []
+    for tag, score, rad in (("safe", mu + sd, tau), ("explore1", mu - sd, 2 * tau), ("explore2", mu - sd, 2 * tau)):
+        ok = dist <= rad
+        if tag != "safe":
+            ok &= dist >= tau / 2
+        for j in chosen:
+            ok &= np.abs(cw - cw[j]).sum(1) >= tau / 2
+        ok = np.where(ok)[0]
+        i = ok[np.argmin(score[ok])]
+        chosen.append(i)
+        out[tag] = {"weights": cand[i], "pred_ppl": float(np.exp(mu[i])), "pred_sd": float(sd[i]),
+                    "dist": float(dist[i])}
+    return out
+
+
+def al(rnd):
+    """Active-learning round `rnd`: refit on everything, queue safe + 2 explore picks, 2 seeds each."""
+    rnd = int(rnd)
+    log = []
+    for lang in ["ban", "cbn", "min", "ace", "bug"]:
+        v = fit2(lang)
+        log.append(v)
+        files = {k: f"sel/d3_{lang}_{v['signal']}_{k}.npy" for k in ("sg", "sm", "sb")}
+        print(f"{lang}: runs={v['n_runs']} mixes={v['n_mix']} LOO rho={v['loo_spearman']:.3f} "
+              f"MAE={v['loo_mae']:.4f} tau={v['tau']:.3f} observed best {v['observed_best']:.1f} ({v['observed_best_mix']})")
+        for tag in ("safe", "explore1", "explore2"):
+            p = v[tag]
+            comps, wr = mix_components(lang, p["weights"], files, real_tokens(lang))
+            mid = f"46_al{rnd}_{lang}_{tag}"
+            print(f"   {tag:7s} pred {p['pred_ppl']:.1f} +- {p['pred_sd']:.3f} dist {p['dist']:.3f}  "
+                  + " ".join(f"{k}={x:.2f}" for k, x in wr.items()))
+            for seed in (0, 1):
+                name = f"{mid}_s{seed}"
+                spec = {"name": name, "lang": lang, "size": "proxy", "seed": seed, "save": False,
+                        "components": comps, "mix_weights": wr, "mix_signal": v["signal"], "mix_id": mid,
+                        "predicted_dev_ppl": p["pred_ppl"], "predicted_sd": p["pred_sd"]}
+                (D / "queue" / f"{name}.json").write_text(json.dumps(spec))
+    (D / f"al{rnd}_log.json").write_text(json.dumps(log, indent=1, default=float))
+
+
+def rep(seed=1):
+    """Second seed of every D3 mixture (names 48_d3rep_*, mix_id = the D3 mixture)."""
+    for pf in sorted(D.glob("d3_plan_*.json")):
+        for p in json.loads(pf.read_text()):
+            s = json.loads((D / "results" / f"{p['name']}.json").read_text())["spec"]
+            mid = s["name"].rsplit("_s", 1)[0]
+            s.update(name=f"48_d3rep_{mid[6:]}_s{seed}", seed=int(seed), mix_id=mid)
+            (D / "queue" / f"{s['name']}.json").write_text(json.dumps(s))
+    print("queued replicates")
+
+
+def transfer(k=4):
+    """125M runs of k D3 mixtures per language spread over the observed range (best, worst, quantiles)."""
+    for lang in ["ban", "cbn", "min", "ace", "bug"]:
+        X, W, y, g, sig, rtok = collect(lang)
+        d3 = sorted({u for u in g if u.startswith("40_d3_")}, key=lambda u: y[g == u].mean())
+        pick = [d3[int(round(q * (len(d3) - 1)))] for q in np.linspace(0, 1, int(k))]
+        for u in pick:
+            s = json.loads((D / "results" / f"{u}_s0.json").read_text())["spec"]
+            s.update(name=f"60_tr_{u[6:]}_s0", size="base", seed=0, mix_id=u)
+            (D / "queue" / f"{s['name']}.json").write_text(json.dumps(s))
+            print("queued", s["name"], f"proxy {np.exp(y[g == u].mean()):.1f}")
 
 
 if __name__ == "__main__":
