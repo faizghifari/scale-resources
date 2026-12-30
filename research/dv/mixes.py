@@ -7,6 +7,7 @@
   mixes.py al ROUND                refit on every finished mixture run; queue a trust-region "safe" and an
                                    two "explore" picks per language, 2 seeds (46_alROUND_*)
   mixes.py rep [SEED]              second seed of every D3 mixture (48_d3rep_*)
+  mixes.py final                   each language's best-mean (>= 2 seeds) mixture at 125M (61_fin_*)
   mixes.py transfer [K]            K D3 mixtures per language spread over the observed range, at 125M (60_tr_*)
 
 D3 components (weights w, Dirichlet(1) sample, sum 1, total T = 50M tokens):
@@ -320,6 +321,22 @@ def transfer(k=4):
             s.update(name=f"60_tr_{u[6:]}_s0", size="base", seed=0, mix_id=u)
             (D / "queue" / f"{s['name']}.json").write_text(json.dumps(s))
             print("queued", s["name"], f"proxy {np.exp(y[g == u].mean()):.1f}")
+
+
+def final():
+    """Per language, the mixture with the best mean dev ppl over >= 2 seeds, queued at 125M (61_fin_*)."""
+    for lang in ["ban", "cbn", "min", "ace", "bug"]:
+        X, W, y, g, sig, rtok = collect(lang)
+        gm = {u: y[g == u].mean() for u in np.unique(g) if (g == u).sum() >= 2}
+        u = min(gm, key=gm.get)
+        src = next(f for f in sorted((D / "results").glob("*.json"))
+                   if isinstance(r := json.loads(f.read_text()), dict)
+                   and r.get("spec", {}).get("lang") == lang and r["spec"].get("size") == "proxy"
+                   and r["spec"].get("mix_id", r["spec"]["name"].rsplit("_s", 1)[0]) == u)
+        s = json.loads(src.read_text())["spec"]
+        s.update(name=f"61_fin_{lang}_s0", size="base", seed=0, mix_id=u, proxy_mean_dev_ppl=float(np.exp(gm[u])))
+        (D / "queue" / f"{s['name']}.json").write_text(json.dumps(s))
+        print("queued", s["name"], u, f"proxy mean {np.exp(gm[u]):.1f} over {(g == u).sum()} seeds")
 
 
 if __name__ == "__main__":
