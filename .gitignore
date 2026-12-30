@@ -187,9 +187,28 @@ unsloth*/
 wandb/
 eval*/
 batches/
-autoresearch/
 metrics/
-research/
+
+# research/ and autoresearch/ hold code and writing (tracked) next to large or
+# generated data (ignored below). They used to be ignored wholesale, which hid all
+# experiment code and plans from git and left tracked src/ importing untracked code.
+research/bundles/
+research/__pycache__/
+research/state.json
+research/inventory.json
+research/language_purity.json
+research/dashboard.html
+research/dv/results/
+research/dv/annotation/keys_*/
+research/dv/annotation/out_*/
+autoresearch/exp/cache/
+autoresearch/wandb/
+autoresearch/checkpoints/
+autoresearch/presentation/
+autoresearch/ralph/
+autoresearch/experiments/results/
+autoresearch/experiments/figures/
+autoresearch/experiments/*.json
 
 synthetic_data/seeds/
 synthetic_data/REMOVED_ARTIFACTS.json
