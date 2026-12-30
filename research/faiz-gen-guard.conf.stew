@@ -1,0 +1,8 @@
+HOST=stew
+W=/mnt/ssd/haznitrama/gen
+MARK=ban_gen_stew.finished
+M=/mnt/ssd/haznitrama/models/Llama-SEA-LION-v3-8B-IT-Q5_K_M.gguf
+L=/mnt/ssd/haznitrama/models/ban-llama-lora-f16.gguf
+CMD1="bash $W/ban_gen_run.sh stew 0,1,2,3,4,5,6,7 9000 $W/balinese_rest_stew.jsonl.gz $W/ban_rest_stew 60000000 $M $L $W"
+PRE2="cp -n /mnt/nas3/faiz/gen_bundles/balinese_ext1_stew.jsonl.gz $W/"
+CMD2="bash $W/ban_gen_run.sh stew 0,1,2,3,4,5,6,7 9000 $W/balinese_ext1_stew.jsonl.gz $W/ban_ext1_stew 120000000 $M $L $W"
