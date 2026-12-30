@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anotasi __LANGNAME__</title>
+<style>
+  :root { --ink:#1d1d1f; --mute:#6b6b70; --line:#d9d9de; --bg:#fafafa; --acc:#2f5fd0; --ok:#1f8a4c; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:var(--bg); }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 20px 16px 80px; }
+  header { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+  h1 { font-size: 20px; margin: 0; }
+  .bar { height: 8px; background: var(--line); border-radius: 4px; overflow:hidden; margin: 10px 0 18px; }
+  .bar > div { height: 100%; background: var(--acc); width: 0; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:18px; margin-bottom:14px; }
+  .passage { font-size: 18px; line-height: 1.7; white-space: pre-wrap; }
+  .q { margin: 14px 0 6px; font-weight: 600; }
+  .opts { display:flex; flex-wrap:wrap; gap:8px; }
+  .opt { border:1px solid var(--line); border-radius:8px; padding:8px 12px; cursor:pointer; background:#fff; user-select:none; }
+  .opt:hover { border-color: var(--acc); }
+  .opt.sel { background: var(--acc); color:#fff; border-color: var(--acc); }
+  .opt kbd { font: 12px ui-monospace, monospace; opacity:.7; margin-right:6px; }
+  .flags label { display:inline-flex; gap:6px; align-items:center; margin: 4px 14px 4px 0; cursor:pointer; }
+  textarea { width:100%; min-height: 48px; border:1px solid var(--line); border-radius:8px; padding:8px; font: inherit; }
+  .nav { display:flex; justify-content:space-between; gap:8px; margin-top: 12px; flex-wrap:wrap; }
+  button { font: inherit; border:1px solid var(--line); background:#fff; border-radius:8px; padding:8px 16px; cursor:pointer; }
+  button.primary { background: var(--acc); color:#fff; border-color: var(--acc); }
+  button:disabled { opacity:.45; cursor:default; }
+  .mute { color: var(--mute); font-size: 14px; }
+  .hidden { display:none; }
+  .scale td { padding: 3px 10px 3px 0; vertical-align: top; }
+  .done { color: var(--ok); font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Anotasi teks __LANGNAME__</h1>
+  <span class="mute" id="status"></span>
+</header>
+
+<!-- INTRO -->
+<section id="intro" class="card">
+  <p><b>Terima kasih!</b> Anda akan membaca <b id="nItems"></b> potongan teks pendek dan menjawab 3 pertanyaan singkat untuk masing-masing (sekitar 30–60 detik per teks). Sebagian teks ditulis oleh manusia dan sebagian oleh komputer; nilailah apa adanya.</p>
+  <p class="q">1. Bahasa</p>
+  <table class="scale">
+    <tr><td>1</td><td>__LANGNAME__ yang wajar__LANGNOTE__</td></tr>
+    <tr><td>2</td><td>__LANGNAME__, tetapi bercampur banyak bahasa Indonesia</td></tr>
+    <tr><td>3</td><td>Sebagian besar bukan __LANGNAME__ (misalnya bahasa Indonesia atau bahasa lain)</td></tr>
+    <tr><td>4</td><td>Tidak bisa dibaca / tidak bermakna sama sekali</td></tr>
+  </table>
+  <p class="q">2. Kealamian (apakah penutur asli bisa menulis seperti ini?)</p>
+  <table class="scale">
+    <tr><td>1</td><td>Sangat tidak alami: penutur asli tidak mungkin menulis seperti ini</td></tr>
+    <tr><td>2</td><td>Kurang alami: banyak kesalahan, atau terasa seperti terjemahan kata per kata</td></tr>
+    <tr><td>3</td><td>Cukup alami: ada sedikit kesalahan kecil</td></tr>
+    <tr><td>4</td><td>Alami: seperti ditulis penutur asli</td></tr>
+  </table>
+  <p class="q">3. Apakah isinya masuk akal?</p>
+  <table class="scale">
+    <tr><td>Ya</td><td>Isinya runtut dan bisa dipahami</td></tr>
+    <tr><td>Sebagian</td><td>Ada bagian yang aneh, atau topiknya tiba-tiba melompat</td></tr>
+    <tr><td>Tidak</td><td>Tidak masuk akal</td></tr>
+  </table>
+  <p>Tanda tambahan (opsional): centang jika teks berisi <i>instruksi untuk penulis</i>, <i>pengulangan</i>, <i>informasi yang jelas salah</i>, atau <i>konten tidak pantas</i>.</p>
+  <p class="mute">Pintasan keyboard: <kbd>1</kbd>–<kbd>4</kbd> bahasa, <kbd>Q W E R</kbd> kealamian 1–4, <kbd>A S D</kbd> masuk akal (Ya/Sebagian/Tidak), <kbd>Enter</kbd> berikutnya, <kbd>←</kbd> sebelumnya. Jawaban tersimpan otomatis di browser ini; Anda bisa menutup halaman dan melanjutkan nanti (gunakan browser dan perangkat yang sama).</p>
+  <p><label>Nama / inisial: <input id="who" style="font:inherit;padding:6px;border:1px solid var(--line);border-radius:6px"></label></p>
+  <button class="primary" id="start">Mulai</button>
+</section>
+
+<!-- ITEM -->
+<section id="item" class="hidden">
+  <div class="bar"><div id="prog"></div></div>
+  <div class="card"><div class="mute" id="pos"></div><div class="passage" id="text"></div></div>
+  <div class="card">
+    <div class="q">1. Bahasa</div>
+    <div class="opts" data-q="lang">
+      <div class="opt" data-v="1"><kbd>1</kbd>__LANGNAME__ wajar</div>
+      <div class="opt" data-v="2"><kbd>2</kbd>Campur bahasa Indonesia</div>
+      <div class="opt" data-v="3"><kbd>3</kbd>Sebagian besar bahasa lain</div>
+      <div class="opt" data-v="4"><kbd>4</kbd>Tidak bisa dibaca</div>
+    </div>
+    <div class="q">2. Kealamian</div>
+    <div class="opts" data-q="flu">
+      <div class="opt" data-v="1"><kbd>Q</kbd>1 Sangat tidak alami</div>
+      <div class="opt" data-v="2"><kbd>W</kbd>2 Kurang alami</div>
+      <div class="opt" data-v="3"><kbd>E</kbd>3 Cukup alami</div>
+      <div class="opt" data-v="4"><kbd>R</kbd>4 Alami</div>
+    </div>
+    <div class="q">3. Masuk akal?</div>
+    <div class="opts" data-q="sense">
+      <div class="opt" data-v="yes"><kbd>A</kbd>Ya</div>
+      <div class="opt" data-v="partly"><kbd>S</kbd>Sebagian</div>
+      <div class="opt" data-v="no"><kbd>D</kbd>Tidak</div>
+    </div>
+    <div class="q">Tanda tambahan (opsional)</div>
+    <div class="flags">
+      <label><input type="checkbox" data-f="instruction">Instruksi untuk penulis</label>
+      <label><input type="checkbox" data-f="repetition">Pengulangan</label>
+      <label><input type="checkbox" data-f="false_info">Informasi jelas salah</label>
+      <label><input type="checkbox" data-f="inappropriate">Tidak pantas</label>
+    </div>
+    <div class="q">Komentar (opsional)</div>
+    <textarea id="comment"></textarea>
+    <div class="nav">
+      <button id="prev">← Sebelumnya</button>
+      <span class="mute" id="need"></span>
+      <button class="primary" id="next">Berikutnya →</button>
+    </div>
+  </div>
+</section>
+
+<!-- END -->
+<section id="end" class="card hidden">
+  <p class="done">Selesai! Terima kasih banyak.</p>
+  <p>Klik tombol di bawah untuk mengunduh hasil, lalu kirim file tersebut kepada koordinator.</p>
+  <button class="primary" id="dl">Unduh hasil (.json)</button>
+  <button id="back">Kembali ke teks terakhir</button>
+</section>
+<p class="mute">Bisa mengunduh hasil sementara kapan saja: <a href="#" id="dlpart">unduh hasil sejauh ini</a>.</p>
+</div>
+
+<script>
+const LANG = "__LANG__", BATCH = "__BATCH__";
+const ITEMS = __ITEMS__;
+const KEY = "annot_" + LANG + "_" + BATCH;
+let S = JSON.parse(localStorage.getItem(KEY) || "null") || { who: "", i: 0, ans: {}, started: null };
+const $ = (id) => document.getElementById(id);
+let shownAt = null;
+
+function save() { localStorage.setItem(KEY, JSON.stringify(S)); }
+function cur() { return ITEMS[S.i]; }
+function ans(id) { return S.ans[id] || (S.ans[id] = { lang: null, flu: null, sense: null, flags: [], comment: "", ms: 0, visits: 0 }); }
+function complete(a) { return a.lang === "4" || (a.lang && a.flu && a.sense); }
+function nDone() { return ITEMS.filter(it => S.ans[it.id] && complete(S.ans[it.id])).length; }
+
+function stopClock() {
+  if (shownAt !== null && S.i < ITEMS.length) { ans(cur().id).ms += Date.now() - shownAt; save(); }
+  shownAt = null;
+}
+function render() {
+  $("status").textContent = nDone() + " / " + ITEMS.length + " selesai";
+  if (S.i >= ITEMS.length) { $("item").classList.add("hidden"); $("end").classList.remove("hidden"); return; }
+  $("end").classList.add("hidden"); $("item").classList.remove("hidden");
+  const it = cur(), a = ans(it.id);
+  a.visits += 1;
+  $("text").textContent = it.text;
+  $("pos").textContent = "Teks " + (S.i + 1) + " dari " + ITEMS.length;
+  $("prog").style.width = (100 * S.i / ITEMS.length) + "%";
+  document.querySelectorAll(".opts").forEach(g => g.querySelectorAll(".opt").forEach(o =>
+    o.classList.toggle("sel", a[g.dataset.q] === o.dataset.v)));
+  document.querySelectorAll("[data-f]").forEach(c => c.checked = a.flags.includes(c.dataset.f));
+  $("comment").value = a.comment;
+  $("prev").disabled = S.i === 0;
+  updNeed();
+  shownAt = Date.now();
+  window.scrollTo(0, 0);
+}
+function updNeed() {
+  const a = ans(cur().id);
+  $("next").disabled = !complete(a);
+  $("need").textContent = complete(a) ? "" : "Jawab pertanyaan 1–3 dulu";
+}
+function setQ(q, v) { const a = ans(cur().id); a[q] = v; save(); render2(); }
+function render2() {
+  const a = ans(cur().id);
+  document.querySelectorAll(".opts").forEach(g => g.querySelectorAll(".opt").forEach(o =>
+    o.classList.toggle("sel", a[g.dataset.q] === o.dataset.v)));
+  updNeed();
+}
+function go(d) {
+  if (d > 0 && !complete(ans(cur().id))) return;
+  stopClock();
+  S.i = Math.max(0, Math.min(ITEMS.length, S.i + d)); save(); render();
+}
+document.querySelectorAll(".opts").forEach(g => g.addEventListener("click", e => {
+  const o = e.target.closest(".opt"); if (o) setQ(g.dataset.q, o.dataset.v);
+}));
+document.querySelectorAll("[data-f]").forEach(c => c.addEventListener("change", () => {
+  const a = ans(cur().id); a.flags = [...document.querySelectorAll("[data-f]:checked")].map(x => x.dataset.f); save();
+}));
+$("comment").addEventListener("input", e => { ans(cur().id).comment = e.target.value; save(); });
+$("next").onclick = () => go(1);
+$("prev").onclick = () => go(-1);
+$("back").onclick = () => { S.i = ITEMS.length - 1; save(); render(); };
+document.addEventListener("keydown", e => {
+  if ($("item").classList.contains("hidden") || e.target.tagName === "TEXTAREA" ||
+      (e.target.tagName === "INPUT" && e.target.type !== "checkbox")) return;
+  if (e.target.type === "checkbox" && (e.key === " " || e.key === "Enter")) { if (e.key === "Enter") { e.preventDefault(); go(1); } return; }
+  const k = e.key.toLowerCase();
+  if ("1234".includes(k) && k.length === 1) setQ("lang", k);
+  else if ("qwer".includes(k) && k.length === 1) setQ("flu", String("qwer".indexOf(k) + 1));
+  else if (k === "a") setQ("sense", "yes"); else if (k === "s") setQ("sense", "partly"); else if (k === "d") setQ("sense", "no");
+  else if (k === "enter") go(1); else if (k === "arrowleft") go(-1);
+});
+window.addEventListener("pagehide", stopClock);
+document.addEventListener("visibilitychange", () => { if (document.hidden) stopClock(); else if (S.i < ITEMS.length && !$("item").classList.contains("hidden")) shownAt = Date.now(); });
+
+function download() {
+  stopClock();
+  const out = { lang: LANG, batch: BATCH, who: S.who, exported: new Date().toISOString(),
+    n_items: ITEMS.length, n_done: nDone(), answers: ITEMS.map(it => ({ id: it.id, ...(S.ans[it.id] || {}) })) };
+  const b = new Blob([JSON.stringify(out, null, 1)], { type: "application/json" });
+  const u = URL.createObjectURL(b), l = document.createElement("a");
+  l.href = u; l.download = "anotasi_" + LANG + "_" + BATCH + "_" + (S.who || "anon").replace(/\W+/g, "_") + ".json";
+  document.body.appendChild(l); l.click(); l.remove();
+  if (S.i < ITEMS.length && !$("item").classList.contains("hidden")) shownAt = Date.now();
+}
+$("dl").onclick = download;
+$("dlpart").onclick = (e) => { e.preventDefault(); download(); };
+$("nItems").textContent = ITEMS.length;
+$("who").value = S.who;
+$("start").onclick = () => {
+  S.who = $("who").value.trim(); if (!S.started) S.started = new Date().toISOString(); save();
+  $("intro").classList.add("hidden"); render();
+};
+if (S.started) { $("intro").classList.add("hidden"); render(); } else { $("status").textContent = ""; }
+</script>
+</body>
+</html>
