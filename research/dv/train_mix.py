@@ -4,12 +4,13 @@
   train_mix.py score MODEL_DIR LANG COMP OUT.npy   (mean token loss per doc of COMP)
 
 SPEC:
-  {"name": str, "lang": str, "size": "proxy"|"base", "seed": int, "save": bool,
+  {"name": str, "lang": str, "size": "proxy"|"base"|"large", "seed": int, "save": bool,
    "components": [
       {"comp": "real", "repeats": 4},                          # all docs
       {"comp": "syn",  "tokens": 25e6},                        # prefix of stored order (uniform sample)
       {"comp": "syn",  "idx": "sel/foo.npy", "tokens": 25e6},  # docs from a priority list, up to budget
       {"comp": "neigh", "tokens": 1e8, "repeats": 1}]}
+A spec with "kind": "cpt" is handed to cpt_ceiling.py instead (LoRA CPT of a pretrained LLM).
 Doc order of the whole mix is shuffled with the seed, packed into SEQ-token blocks.
 Results: S4/dv/results/<name>.json with ppl and bits-per-byte on eval_dev and eval_test
 plus per-doc NLL arrays (for bootstrap / paired comparisons).
@@ -30,6 +31,7 @@ SEQ = 512
 SIZES = {
     "proxy": dict(n_embd=384, n_layer=6, n_head=6, lr=6e-4, micro=32, accum=1),
     "base": dict(n_embd=768, n_layer=12, n_head=12, lr=6e-4, micro=8, accum=4),
+    "large": dict(n_embd=1024, n_layer=24, n_head=16, lr=3e-4, micro=4, accum=8),   # ~320M, ceiling A
 }
 WARMUP, WD, BETAS = 0.02, 0.1, (0.9, 0.95)
 MIN_WARMUP = 100
@@ -147,6 +149,10 @@ def eval_set(model, lang, comp):
 
 def train(spec_path):
     spec = json.loads(Path(spec_path).read_text())
+    if spec.get("kind") == "cpt":                # ceiling B: LoRA CPT of a pretrained LLM
+        sys.path.insert(0, str(Path(__file__).parent))
+        import cpt_ceiling
+        return cpt_ceiling.run(spec_path)
     out = S4 / "dv" / "results" / f"{spec['name']}.json"
     if out.exists():
         print("exists", out)
