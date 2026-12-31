@@ -3,7 +3,7 @@
   ceiling.py perms                 shuffled doc orders for real / neigh (sel/{real,neigh}_perm_<lang>.npy)
   ceiling.py smoke                 short timing runs: 350M from scratch, LoRA CPT candidates (00_smoke_*)
   ceiling.py a                     ceiling A grid (7x_ceilA_*)
-  ceiling.py b BASE_TAG BUDGET     ceiling B: base-model eval + real-only and full-mix CPT per language
+  ceiling.py b BASE_TAG BUDGET     ceiling B: real-only and full-mix CPT per language (each scores the base too)
 
 Ceiling A: from scratch, ONE fixed composition = everything we have (real x4 + all leak-free synthetic
 + all neighbour), trained on a fraction f of it for one pass, at 17M / 125M / ~320M. A loss(N, D) fit
@@ -88,7 +88,7 @@ def smoke():
 
 
 def b(tag, budget):
-    """Per language: base eval (budget 0), real-only CPT, full-mix CPT, same optimiser-token budget.
+    """Per language: real-only CPT and full-mix CPT at the same optimiser-token budget.
     real-only repeats real up to the budget (max 4 passes); full-mix keeps 1 pass of real (capped at
     half the budget) and splits the rest evenly between leak-free synthetic and neighbour."""
     budget = float(budget)
@@ -106,16 +106,15 @@ def b(tag, budget):
         R = n16 * theirs / ours
         r_only = min(4.0, budget / R)
         r_mix = min(1.0, 0.5 * budget / R)
-        cells = {"base": (0, []),
-                 "real": (budget, [{"comp": "real", "repeats": round(r_only, 4)}]),
+        # every CPT run scores the untuned base first (base_eval), so no separate base-only cell
+        cells = {"real": (budget, [{"comp": "real", "repeats": round(r_only, 4)}]),
                  "mix": (budget, [{"comp": "real", "repeats": round(r_mix, 4)},
                                   {"comp": "syn", "idx": f"sel/syn_noleak_{lang}.npy", "frac": 0.5},
                                   {"comp": "neigh", "idx": f"sel/neigh_perm_{lang}.npy", "frac": 0.5}])}
         for cell, (bud, comps) in cells.items():
-            pr = {"base": 9, "real": 5, "mix": 5}[cell]
-            name = f"6{pr}_ceilB_{tag}_{lang}_{cell}_s0"
+            name = f"65_ceilB_{tag}_{lang}_{cell}_s0"
             spec = {"name": name, "kind": "cpt", "lang": lang, "seed": 0, **BASES[tag], "budget": bud,
-                    "components": comps, "save": cell != "base", "real_tokens_est": round(R)}
+                    "components": comps, "save": True, "real_tokens_est": round(R)}
             (D / "queue" / f"{name}.json").write_text(json.dumps(spec))
         print(lang, f"real ~{R / M:.1f}M base tokens; real-only x{r_only:.2f}, mix real x{r_mix:.2f}")
 
