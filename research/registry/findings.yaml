@@ -3159,3 +3159,61 @@ findings:
     bug 452 vs 538, min 290 vs 322, ban 472 vs 470. Neighbour cell is one seed. Cuts against
     the earlier single-language 42x neighbour claim; to be checked at 125M (S4 E1).
 
+- id: F109
+  status: provisional
+  claim: >
+    A mixture regression fitted on 24 random proxy mixtures finds better mixtures than random
+    sampling, but only once it is kept near trained mixtures; its unconstrained optimum is
+    optimistic and can fail.
+  where: research/dv/results/46_al*, research/dv/results/45_val_*
+  detail: >
+    Predicted-best (unconstrained) mixes ran 3-16% worse than predicted; ban failed (+9% vs best of
+    24). With a trust region (L1 distance to nearest trained mix <= median NN distance), a
+    bootstrap ensemble and safe (mean+sd) / explore (mean-sd) picks, two rounds reach 2-seed dev
+    ppl cbn 97.0, min 289.9, ace 413.3, bug 396.2 against seed-averaged best-of-24 99.8, 308.2,
+    420.4, 404.8 (-2.8, -5.9, -1.7, -2.1%; seed sd 1.1-1.5%). ban 370.2 vs 366.9 (tie). Round-3
+    safe picks land within -0.7..+3.4% of prediction. Dropping the r^2 repeat term lowered ban LOO
+    error 0.050 -> 0.039 log-ppl.
+
+- id: F110
+  status: provisional
+  claim: >
+    Proxy (17M) mixture rankings transfer to 125M inside a fixed 50M-token budget, and the E1
+    cell order (real, +neighbour, +synthetic, +both) is the same at both sizes.
+  where: research/dv/results/60_tr_*, research/dv/results/61_fin_*
+  detail: >
+    5 mixtures per language (4 spanning the D3 range + the searched best): Spearman proxy vs 125M
+    ban 0.97, cbn 0.90, min/ace/bug 1.00; the searched mixture is the 125M best for cbn 70 (vs 71),
+    min 227 (238), ace 345 (347), bug 303 (316). 125M seed check ban m10: 284.7 vs 285.0. E1
+    125M one seed: synthetic-plus-neighbour gains grow with size (min -19% -> -27%, ace -56% ->
+    -65% vs real x4); confirms F108 at 125M (ban neighbour 232.9 vs synthetic 233.5, tie).
+
+- id: F111
+  status: provisional
+  claim: >
+    From scratch, DATA is the binding constraint on this corpus, not model size: 320M barely beats
+    125M at the same tokens and loses at small budgets, while every doubling of data still pays.
+  where: research/dv/results/7*_ceilA_*
+  detail: >
+    One composition (real x4 + all leak-free synthetic + all neighbour, 259-434M tokens) at
+    fractions 1/8..1. Best dev bpb (125M, all data): ban 1.775, cbn 1.398, min 1.499, ace 1.839,
+    bug 1.965 (ppl 173.5 / 55.7 / 135.0 / 235.1 / 235.2). At f=1/2, 320M vs 125M: -0.004..-0.039
+    bpb. Fits bpb = E + A/N^a + B/D^b (11 runs, rough): E ~ ban 1.63, cbn 1.32, min 1.44, ace 1.76,
+    bug 1.88, and 1B params on 1B tokens of this mix would gain only ~0.01-0.02 over 320M on it.
+
+- id: F112
+  status: provisional
+  claim: >
+    LoRA CPT of Llama-SEA-LION-v3-8B on 10M tokens matches the best from-scratch model trained on
+    all 259-434M tokens, under a matched bits-per-byte protocol; at that budget real-only CPT beats
+    the half-real + synthetic + neighbour mix in every language.
+  where: research/dv/results/65_ceilB_*, research/dv/results/rescore_*
+  detail: >
+    Protocol matters: eval docs are short (17-163 tokens), so whether the first token is scored
+    moves bpb by 0.02-0.06. Both sides re-scored predicting every byte from a start marker (BOS /
+    EOS). Dev bpb_all, 8B real-only vs best from scratch: ban 1.818 vs 1.800, min 1.563 vs 1.563,
+    ace 1.916 vs 1.894, bug 1.936 vs 1.994 (untuned 8B 2.52 / 2.68 / 3.34 / 3.27). Mix loses to
+    real-only by 0.03-0.05 bpb, but holds half the real tokens (10M budget < one real epoch for
+    ban/min/bug), so synthetic value for CPT is untested, not refuted. cbn pending. Single seed;
+    dev sets are small (5.6-37.5K tokens).
+
