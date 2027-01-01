@@ -17,7 +17,7 @@ import train_mix as tm  # noqa: E402
 
 
 @torch.no_grad()
-def bpb_all(model, lang, comp, bs=64):
+def bpb_all(model, lang, comp, bs=16):   # runs beside training jobs
     ids, off = tm.load_comp(lang, comp)
     eos = int(ids[off[1] - 1])                     # every stored doc ends with EOS
     n = len(off) - 1
