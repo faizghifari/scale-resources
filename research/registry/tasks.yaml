@@ -19,7 +19,7 @@
 # done with no evidence path is a task that will be re-litigated later.
 
 meta:
-  updated: 2026-12-30
+  updated: 2027-01-02
   board: "Five-language synthetic-data scale-up"
 
 stages:
@@ -1179,12 +1179,40 @@ tasks:
   stage: DV
   lane: gpu
   title: D2 bucket values and D3 random mixtures (24 per language) + mixture regression
+  status: done
+  progress: >
+    complete 2026-12-31: D2 spreads cbn 33%, ban 7% (reversed), min/ace/bug ~3%. D3 ridge on
+    mixture weights, grouped-LOO Spearman 0.90-0.98; every D3 mixture re-run with a second seed
+    (48_d3rep, seed sd 1.1-1.6%). Predicted-best validation and active-learning rounds in DV4.
+  evidence: research/dv/mixes.py
+  effort: days
+  delegate: lead
+
+- id: DV4
+  stage: DV
+  lane: gpu
+  title: Mixture search -- validate the predicted optimum, 2 active-learning rounds, 125M transfer
+  status: done
+  progress: >
+    complete 2027-01-01. Unconstrained argmin was 3-16% optimistic and failed ban (extrapolated
+    92%-real corner). Trust region + bootstrap safe/explore picks: best found beats the
+    seed-averaged best of 24 random mixtures by 1.7-5.9% for cbn/min/ace/bug (ban +0.9%, tie),
+    with 38 runs against 48. 125M: proxy order of 5 mixtures per language holds (Spearman
+    0.90-1.00) and the searched mixture is best at 125M in all 4 languages it won. See F109, F110.
+  evidence: research/dv/mixes.py
+  effort: days
+  delegate: lead
+
+- id: DV5
+  stage: DV
+  lane: gpu
+  title: Ceiling -- from scratch on ALL data (17M/125M/320M x data fraction) and LoRA CPT of an 8B
   status: doing
   progress: >
-    queued 2026-12-30: 100 D2 runs (reallm quintile x score half, 8M each, 2 seeds) and 120 D3
-    runs (50M total, Dirichlet over real/good/mid/bad thirds/neighbour; signal ban/min reallm,
-    cbn/ace/bug ml). Leak docs excluded.
-  evidence: research/dv/mixes.py
+    Ceiling A (55 runs) done 2027-01-01. Ceiling B (Llama-SEA-LION-v3-8B 4-bit LoRA, 10M tokens,
+    real-only vs real+syn+neigh) done for ban/min/ace/bug; cbn re-queued 2027-01-02 after an eval
+    OOM. Saved from-scratch models re-scored under the CPT protocol (rescore_*). See F111, F112.
+  evidence: research/dv/ceiling.py
   effort: days
   delegate: lead
 
