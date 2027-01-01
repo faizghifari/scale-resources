@@ -13,7 +13,7 @@ ROOT=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 cd "$ROOT"
 FILES=(research/dv/pretok.py research/dv/train_mix.py research/dv/make_specs.py
        research/dv/features.py research/dv/mixes.py research/dv/analyze.py
-       research/dv/cpt_ceiling.py research/dv/ceiling.py
+       research/dv/cpt_ceiling.py research/dv/ceiling.py research/dv/rescore.py
        src/scaleres/dataprep/filter_synthetic.py)
 [[ "${1:-}" == "--worker" ]] && FILES+=(research/dv/worker.sh)
 if ! git diff --quiet HEAD -- "${FILES[@]}"; then
