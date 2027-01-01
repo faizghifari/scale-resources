@@ -57,7 +57,7 @@ def bos_id(tok):
 
 
 @torch.no_grad()
-def evaluate(model, tok, lang, comp, bs=16):
+def evaluate(model, tok, lang, comp, max_tok=2048):
     docs = texts(lang, comp)
     b = bos_id(tok)
     enc = [[b] + tok(t, add_special_tokens=False)["input_ids"][:SEQ - 1] for t in docs]
@@ -66,8 +66,16 @@ def evaluate(model, tok, lang, comp, bs=16):
     nll_first = np.zeros(len(docs))
     order = np.argsort([-len(e) for e in enc])
     model.eval()
-    for s in range(0, len(order), bs):
-        idx = order[s:s + bs]
+    # batches capped at max_tok padded tokens: fp32 logits over a 128K vocab are 0.5 MB per token
+    batches, cur = [], []
+    for i in order:
+        if cur and (len(cur) + 1) * len(enc[cur[0]]) > max_tok:
+            batches.append(cur)
+            cur = []
+        cur.append(i)
+    batches.append(cur)
+    for idx in batches:
+        idx = np.array(idx)
         L = max(len(enc[i]) for i in idx)
         x = torch.full((len(idx), L), b, dtype=torch.long)
         m = torch.zeros((len(idx), L), dtype=torch.long)
